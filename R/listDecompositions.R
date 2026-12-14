@@ -8,7 +8,7 @@
 # estimateMaskFrequency have no record operation.
 listDecompositions <- function() {
     c("decomposeEMD", "decomposeEEMD", "decomposeCEEMD", "decomposeCEEMDAN", "decomposeICEEMDAN",
-      "decomposeMaskedEMD", "decomposeIteratedMaskedEMD", "decomposeVMD", "decomposeSVMD",
+      "decomposeMEMD", "decomposeIMEMD", "decomposeVMD", "decomposeSVMD",
       "decomposeLMD", "decomposeIF", "decomposeEWT", "decomposeTVFEMD",
-      "decomposeBEMD", "decomposeMEMD", "decomposeNAMEMD", "decomposeMVMD")
+      "decomposeBEMD", "decomposeMVEMD", "decomposeNAMEMD", "decomposeMVMD")
 }

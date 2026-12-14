@@ -4,9 +4,9 @@
 # Text and data mining reserved for any use not licensed under the AGPL-3: see <https://kanameishi.github.io/tdm-policy.html>.
 # Local mean decomposition (lmd.model:51-93) by successive extraction of
 # product functions: r_0 is the signal; before extraction p the decomposition
-# ends with "terminalResidue" when r_{p-1} has at most one extremum, a residue
-# constant or without oscillations (lmd.model:93), and with "modeLimit" when
-# p - 1 equals maxModes; otherwise PF_p is the product function of r_{p-1}
+# checks maxModes first ("modeLimit"). A monotone residue or fewer than
+# three LMD nodes ends extraction ("terminalResidue"). Otherwise PF_p is
+# the product function of r_{p-1}
 # (.extractProduct) and r_p = r_{p-1} - PF_p (eq-lmd-residuo). Product
 # functions are not intrinsic mode functions. Positions are sample indices,
 # and the decomposition runs on the bare samples, so no attribute of signal
@@ -27,32 +27,32 @@ decomposeLMD <- function(signal, maxIterations, envelopeTolerance, changeToleran
         "maxModes must be a whole number not below one or Inf" =
             is.numeric(maxModes) && length(maxModes) == 1L && !is.na(maxModes) &&
             maxModes >= 1 && maxModes == floor(maxModes))
-    signal <- as.vector(signal)
-    Residue <- signal
-    Modes <- list()
+    Residue <- as.vector(signal)
+    n <- length(Residue)
+    Extractions <- list()
     repeat {
-        Extrema <- .findExtrema(Residue)
-        if (nrow(Extrema$maxima) + nrow(Extrema$minima) <= 1L) {
-            StopReason <- "terminalResidue"
-            break
-        }
-        if (length(Modes) == maxModes) {
+        k <- length(Extractions)
+        if (k == maxModes) {
             StopReason <- "modeLimit"
             break
         }
-        Extraction <- .extractProduct(Residue, maxIterations = maxIterations,
-                                      envelopeTolerance = envelopeTolerance,
-                                      changeTolerance = changeTolerance,
-                                      maxSmoothPasses = maxSmoothPasses)
-        Modes[[length(Modes) + 1L]] <- Extraction
-        Residue <- Residue - Extraction$mode
+        Nodes <- .findLMDNodes(Residue)
+        if (length(Nodes) < 3L) {
+            StopReason <- "terminalResidue"
+            break
+        }
+        OUT <- .extractProduct(Residue, nodes = Nodes, maxIterations = maxIterations,
+                               envelopeTolerance = envelopeTolerance, changeTolerance = changeTolerance,
+                               maxSmoothPasses = maxSmoothPasses)
+        Extractions[[k + 1L]] <- OUT
+        Residue <- Residue - OUT$mode
     }
     list(
-        modes = matrix(as.double(unlist(lapply(Modes, `[[`, "mode"), use.names = FALSE)),
-                       nrow = length(signal), ncol = length(Modes)),
+        modes = matrix(as.double(unlist(lapply(Extractions, `[[`, "mode"), use.names = FALSE)),
+                       nrow = n, ncol = k),
         residue = Residue,
-        iterations = vapply(Modes, `[[`, integer(1L), "iterations"),
-        converged = vapply(Modes, `[[`, logical(1L), "converged"),
+        iterations = vapply(Extractions, `[[`, integer(1L), "iterations"),
+        converged = vapply(Extractions, `[[`, logical(1L), "converged"),
         stopReason = StopReason
     )
 }

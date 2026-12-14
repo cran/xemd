@@ -18,20 +18,21 @@ in the units of the quantity.}
 finite number greater than zero.}
 \item{initialCenter}{Initial center of every mode in Hz, in
 \eqn{[0, 1/(2\Delta t)]}; default \code{0}.}
-\item{alpha}{Initial penalty \eqn{\alpha > 0} in \eqn{s^2}. No default.}
-\item{maxAlpha}{Final penalty, at least \code{alpha}, in \eqn{s^2}; equal to
-\code{alpha} gives a fixed penalty. No default. PySDKit uses 10 and 20000
-for its denominator \eqn{1 + 2 \alpha_\nu (\nu - \nu_L)^2} on cycles per
-sample \eqn{\nu}; a value \eqn{\alpha_\nu} there corresponds to
-\eqn{\alpha_\nu \Delta t^2 / (4 \pi^2)}.}
+\item{alpha}{First penalty \eqn{\alpha > 0} of every mode, in \eqn{s^2}.
+No default; the authors' \code{svmd.m} fixes it at 10 in its unit.}
+\item{maxAlpha}{Limit of the penalties of a mode, at least \code{alpha}, in
+\eqn{s^2}; equal to \code{alpha} gives a fixed penalty. No default.
+\code{svmd.m} takes the penalty on cycles per sample \eqn{\nu}, and so
+does PySDKit, which uses 10 and 20000 for its denominator
+\eqn{1 + 2 \alpha_\nu (\nu - \nu_L)^2}; a value \eqn{\alpha_\nu} there
+corresponds to \eqn{\alpha_\nu \Delta t^2 / (4 \pi^2)}.}
 \item{tau}{Dual ascent step \eqn{\tau \ge 0}. No default; PySDKit uses 0.}
-\item{tolerance}{Threshold \eqn{\epsilon_1 > 0} of the relative change of
-the mode spectrum between inner iterations. No default; PySDKit uses
-\code{1e-6}.}
-\item{maxIterations}{Whole number \eqn{\ge 1} of inner iterations for each
-value of the penalty; default \code{299}. The defaults of
-\code{initialCenter} and \code{maxIterations} are those of the authors'
-svmd.m 1.1.1.}
+\item{tolerance}{Threshold \eqn{\epsilon_1 > 0} of the change of the mode
+spectrum between updates relative to the previous spectrum, the measure of
+\code{svmd.m} given in Details. No default; PySDKit uses \code{1e-6}.}
+\item{maxIterations}{Whole number \eqn{\ge 1} of updates for each value of
+the penalty; default \code{299}. The defaults of \code{initialCenter} and
+\code{maxIterations} are those of the authors' \code{svmd.m} 1.1.1.}
 \item{stopping}{Named list with the field \code{stopRule} and exactly the
 fields of that rule:
 \describe{
@@ -44,19 +45,36 @@ the dimensionless \eqn{\epsilon_2 > 0}; \code{maxModes}, a whole number
 }}
 }
 \details{
-The signal is extended and transformed as in \code{\link{decomposeVMD}}.
-Mode \eqn{L} is extracted from the whole signal with the centers
-\eqn{\omega_1, \ldots, \omega_{L-1}}{omega_1, ..., omega_{L-1}} of the previous modes fixed. Its
-penalty starts at \code{alpha} and doubles while below \code{maxAlpha};
-when doubling would exceed \code{maxAlpha}, one last computation runs at
-\code{maxAlpha}. Each penalty restarts the inner iteration from the
-spectrum and center reached, with a zero multiplier and the penalty
-\eqn{H_{L-1}(\omega) = \sum_{i<L} 1 / (\alpha^2 (\omega - \omega_i)^4)}. With
-\eqn{A = \alpha^2 (\omega - \omega_L)^4}, the inner update is
-\deqn{\hat u_L \leftarrow \frac{\hat x + A \hat u_L + \hat\lambda / 2}{(1 + A)\left(1 + 2 \alpha (\omega - \omega_L)^2 + H_{L-1}\right)},}{u_L <- (x + A u_L + lambda / 2) / ((1 + A) (1 + 2 alpha (omega - omega_L)^2 + H_{L-1})),}
-followed by the new center and the dual ascent, and it stops when the
-relative change of \eqn{\hat u_L}{u_L} is below \code{tolerance} or after
-\code{maxIterations}. Extraction stops with \code{"modeCount"} after
+The signal is extended and transformed as in \code{\link{decomposeVMD}},
+and each mode is extracted as \code{svmd.m} 1.1.1 of the authors does, on
+the \eqn{N} bins from zero frequency to the last positive one. Mode
+\eqn{L} starts from a zero spectrum and \code{initialCenter}, with the
+stored centers and penalties of the previous modes fixed. In the unit of
+\code{svmd.m}, \eqn{\Delta t^2 / (4 \pi^2)}, its penalties are
+\code{alpha}, then \eqn{e^1, \ldots, e^M}{e^1, ..., e^M} with \eqn{M} the
+first whole number within 1 of the logarithm of \code{maxAlpha}, then
+\code{maxAlpha} minus 1; the sequence ends at its first value above
+\code{maxAlpha} minus 1. Each penalty continues from the spectrum and
+center reached, with a zero multiplier. With
+\eqn{A = \alpha^2 (\omega - \omega_L)^4}, the update is
+\deqn{\hat u_L \leftarrow \frac{\hat x + A \hat u_L + \hat\lambda / 2}{1 + A \left(1 + 2 \alpha (\omega - \omega_L)^2\right) + H_{L-1}},}{u_L <- (x + A u_L + lambda / 2) / (1 + A (1 + 2 alpha (omega - omega_L)^2) + H_{L-1}),}
+followed by the new center, the power-weighted mean of \eqn{\omega} on
+those bins, and it stops when
+\deqn{\left| \varepsilon + \frac{\sum_\omega \left( \hat u_L^{(n+1)}(\omega) - \hat u_L^{(n)}(\omega) \right)^2}{\sum_\omega \hat u_L^{(n)}(\omega)^2} \right| \le \epsilon_1,}{| eps + sum_omega (u_L^{(n+1)}(omega) - u_L^{(n)}(omega))^2 / sum_omega u_L^{(n)}(omega)^2 | <= epsilon_1,}
+where the squares are of complex numbers, not of their moduli, and
+\eqn{\varepsilon}{eps} is the machine epsilon, or after
+\code{maxIterations} updates. The mode is stored with the center
+\eqn{\omega_L}{omega_L} its last update started from and with the penalty
+\eqn{\alpha_L}{alpha_L}, its last one plus 1 in that unit, and plus 1 again
+when that is below \code{maxAlpha} plus 1; the later modes carry
+\eqn{H_L(\omega) = \sum_{i \le L} 1 / (\alpha_i^2 (\omega - \omega_i)^4)}{H_L(omega) = sum_{i <= L} 1 / (alpha_i^2 (omega - omega_i)^4)}.
+The Nyquist bin of each mode takes the conjugate of the last positive bin
+and the negative bins mirror the positive ones; the modes are the real
+parts of the inverse transforms, restricted to the record. A record of odd
+length keeps its last sample, which \code{svmd.m} drops. With
+\code{tau > 0} the dual ascent of the multiplier is not the one of
+\code{svmd.m} and has not been compared with it. Extraction stops with
+\code{"modeCount"} after
 \code{modeCount} modes; with \code{"noisePower"} when
 \eqn{|\sigma^2 - P_L| / \sigma^2 < \epsilon_2}, \eqn{P_L} the mean square of
 the residual on the record; or with \code{"modeLimit"} after
@@ -69,11 +87,11 @@ impose the geometrical IMF conditions of EMD.
 A list with
 \item{modes}{Double matrix, samples by modes, in extraction order.}
 \item{fitResidual}{Numeric vector \eqn{x - \sum_L u_L}.}
-\item{centers}{Numeric vector of the centers in Hz.}
-\item{iterations}{Integer vector by mode, the inner iterations of all its
+\item{centers}{Numeric vector of the stored centers in Hz.}
+\item{iterations}{Integer vector by mode, the updates of all its
 penalties.}
-\item{converged}{Logical vector by mode, \code{TRUE} when every inner loop
-of the mode met the change test.}
+\item{converged}{Logical vector by mode, \code{TRUE} when every penalty of
+the mode met the change test.}
 \item{stopReason}{\code{"modeCount"}, \code{"noisePower"} or
 \code{"modeLimit"}.}
 }

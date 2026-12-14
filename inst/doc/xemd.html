@@ -381,59 +381,28 @@ over several extracted components.</p>
 <p><code>decomposeEMD()</code> and <code>decomposeVMD()</code> receive a
 finite numeric vector <code>signal</code>, in the units of the measured
 quantity. EMD operates on sample positions. VMD also receives
-<code>samplingInterval</code> in seconds and center frequencies in Hz.
-The <a href="https://kanameishi.github.io/xemd/articles/seismic.html">seismic
-records guide</a> describes the long-table interface for records,
-quantities and components.</p>
-<p>The returned list depends on the method. For the EMD and VMD
-examples, the fields have the following meanings:</p>
-<table>
-<colgroup>
-<col width="33%" />
-<col width="33%" />
-<col width="33%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Field</th>
-<th>EMD</th>
-<th>VMD</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code>modes</code></td>
-<td>Matrix of samples by extracted modes</td>
-<td>Matrix of samples by the prescribed modes</td>
-</tr>
-<tr class="even">
-<td>Remainder</td>
-<td><code>residue</code>, left after successive extractions</td>
-<td><code>fitResidual</code>, the input minus the sum of the fitted
-modes</td>
-</tr>
-<tr class="odd">
-<td><code>iterations</code></td>
-<td>Number of sifting subtractions for each mode</td>
-<td>Number of joint sweeps, repeated for each mode</td>
-</tr>
-<tr class="even">
-<td><code>converged</code></td>
-<td>Acceptance of each mode by its sifting rule</td>
-<td>Result of the joint stopping test, repeated for each mode</td>
-</tr>
-<tr class="odd">
-<td><code>stopReason</code></td>
-<td>Reason extraction ended</td>
-<td>Reason the joint iteration ended</td>
-</tr>
-<tr class="even">
-<td><code>centers</code></td>
-<td>Absent</td>
-<td>Final center frequencies in Hz</td>
-</tr>
-</tbody>
-</table>
+<code>samplingInterval</code> in seconds and center frequencies in
+Hz.</p>
+<p>The fields in the returned list depend on the method, as the EMD and
+VMD examples illustrate.</p>
+<p><strong>Field · EMD · VMD</strong></p>
+<ul>
+<li><strong><code>modes</code></strong> · Matrix of samples by extracted
+modes · Matrix of samples by the prescribed modes</li>
+<li><strong>Remainder</strong> · <code>residue</code>, left after
+successive extractions · <code>fitResidual</code>, the input minus the
+sum of the fitted modes</li>
+<li><strong><code>iterations</code></strong> · Number of sifting
+subtractions for each mode · Number of joint sweeps, repeated for each
+mode</li>
+<li><strong><code>converged</code></strong> · Acceptance of each mode by
+its sifting rule · Result of the joint stopping test, repeated for each
+mode</li>
+<li><strong><code>stopReason</code></strong> · Reason extraction ended ·
+Reason the joint iteration ended</li>
+<li><strong><code>centers</code></strong> · Absent · Final center
+frequencies in Hz</li>
+</ul>
 </div>
 <div id="empirical-mode-decomposition" class="section level2">
 <h2>Empirical mode decomposition</h2>
@@ -478,13 +447,19 @@ near the record boundaries affects the extracted components, and
 additional sifting can alter their amplitude modulation. The example’s
 controls are not a universal setting for another signal.</p>
 <p>The sum of the modes and the residue reconstructs the signal up to
-rounding. The following expression reports the largest absolute
-reconstruction difference in the units of the input signal.</p>
+rounding. The largest absolute reconstruction difference is measured in
+the units of the input signal.</p>
 <div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">max</span>(<span class="fu">abs</span>(<span class="fu">rowSums</span>(EMD<span class="sc">$</span>modes) <span class="sc">+</span> EMD<span class="sc">$</span>residue <span class="sc">-</span> Signal))</span>
 <span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="co">#&gt; [1] 1.776357e-15</span></span></code></pre></div>
 <p>This difference checks the additive identity. It does not measure
 whether each extracted component matches a generating oscillation of the
 signal.</p>
+<p>The <a href="https://kanameishi.github.io/xemd/reference/decomposeEMD.html#sifting-controls">function
+reference</a> defines the sifting controls of
+<code>decomposeEMD()</code>. <a href="https://kanameishi.github.io/xemd/articles/emd-model-en.html#eq-residuo-externo">Mathematical
+Basis</a> gives the recurrence for the residue. <a href="https://kanameishi.github.io/xemd/articles/emd-rilling-implementation-en.html#reflection-of-extrema-and-selection-of-the-axis">Numerical
+Implementation</a> describes the selection of reflected extrema in the
+Rilling code adapted for the package’s envelopes.</p>
 <p><code>assessIMF()</code> provides numerical diagnostics of the IMF
 conditions for each column. The <code>count</code> result tests whether
 the numbers of extrema and zero crossings differ by at most one. The
@@ -515,10 +490,10 @@ but it tests a property additional to that objective.</p>
 millisecond. <code>initialCenters</code> is in Hz and
 <code>alpha</code>, the bandwidth penalty, is in <span class="math inline">\(\mathrm{s}^2\)</span>. The expression for
 <code>alpha</code> converts the value 2000 from the cycles-per-sample
-convention used by sktime and VMDecomp into the units used by
-<code>xemd</code>. A positive <code>tau</code> selects the constrained
-problem; <code>tau = 0</code> selects the penalized problem with a zero
-multiplier.</p>
+convention used by <code>sktime</code> and <code>VMDecomp</code> into
+the units used by <code>xemd</code>. A positive <code>tau</code> selects
+the constrained problem; <code>tau = 0</code> selects the penalized
+problem with a zero multiplier.</p>
 <div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>SamplingInterval <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> <span class="dv">1000</span></span>
 <span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>TimeV <span class="ot">&lt;-</span> <span class="fu">seq_len</span>(<span class="dv">1000</span>) <span class="sc">*</span> SamplingInterval</span>
 <span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>SignalV <span class="ot">&lt;-</span> <span class="fu">cos</span>(<span class="dv">2</span> <span class="sc">*</span> pi <span class="sc">*</span> <span class="dv">2</span> <span class="sc">*</span> TimeV) <span class="sc">+</span> <span class="fl">0.25</span> <span class="sc">*</span> <span class="fu">cos</span>(<span class="dv">2</span> <span class="sc">*</span> pi <span class="sc">*</span> <span class="dv">24</span> <span class="sc">*</span> TimeV) <span class="sc">+</span></span>
@@ -529,12 +504,12 @@ multiplier.</p>
 <span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a>                    <span class="at">tau =</span> <span class="fl">0.5</span>, <span class="at">fixedZeroCenter =</span> <span class="cn">FALSE</span>, <span class="at">tolerance =</span> <span class="dv">1</span>e<span class="sc">-</span><span class="dv">6</span>,</span>
 <span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a>                    <span class="at">maxIterations =</span> <span class="dv">98</span>)</span>
 <span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a>VMD<span class="sc">$</span>centers</span>
-<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a><span class="co">#&gt; [1]   2.000004  23.999532 287.962079</span></span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a><span class="co">#&gt; [1]   2.000006  23.999581 287.959224</span></span>
 <span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a>VMD<span class="sc">$</span>stopReason</span>
 <span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a><span class="co">#&gt; [1] &quot;tolerance&quot;</span></span></code></pre></div>
 <p><code>VMD$centers</code> contains the final center frequencies. A
 <code>stopReason</code> of <code>&quot;tolerance&quot;</code> means that the
-relative change of the mode spectra passed the stopping test;
+change of the mode spectra between sweeps passed the stopping test;
 <code>&quot;iterationLimit&quot;</code> means that the last permitted sweep was
 reached. In either case the returned modes come from the last sweep.
 <code>VMD$fitResidual</code> contains the difference between the signal
@@ -560,8 +535,7 @@ of Hilbert-Huang analysis.</p>
 amplitude, phase and frequency, with samples in rows and modes in
 columns. Amplitude has the units of the input modes, phase is in radians
 and frequency is in Hz. The EMD example uses a time step of 9 / 2999
-seconds; the expression below reports the median frequency of each
-mode.</p>
+seconds and reports the median frequency of each mode.</p>
 <div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>Attributes <span class="ot">&lt;-</span> <span class="fu">computeInstantaneousAttributes</span>(EMD<span class="sc">$</span>modes,</span>
 <span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>                                             <span class="at">samplingInterval =</span> <span class="dv">9</span> <span class="sc">/</span> <span class="dv">2999</span>)</span>
 <span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="fu">apply</span>(Attributes<span class="sc">$</span>frequency, <span class="dv">2</span>, stats<span class="sc">::</span>median)</span>

@@ -9,7 +9,8 @@ by a time-varying cutoff frequency (TVF-EMD).
 }
 \usage{
 decomposeTVFEMD(signal, bandwidthThreshold, splineOrder,
-                intermittencyThreshold, maxSift, maxModes = Inf)
+                intermittencyThreshold, maxSift,
+                maxModes = floor(log2(length(signal))))
 }
 \arguments{
 \item{signal}{Numeric vector of finite real values without \code{dim}, in
@@ -26,7 +27,7 @@ the intermittency test of the cutoff. No default; the original study uses
 \item{maxSift}{Whole number \eqn{\ge 1} of subtractions of one component.
 No default; pytvfemd stops after five.}
 \item{maxModes}{Whole number \eqn{\ge 1} or \code{Inf}, the limit of
-components; default \code{Inf}.}
+components. The default is \code{floor(log2(length(signal)))}.}
 }
 \details{
 Before extraction \eqn{k} the decomposition ends with
@@ -40,15 +41,13 @@ order \eqn{n} of \eqn{h_s} on knots at the extrema of
 iteration extends \eqn{h_s} by symmetric reflection of
 \eqn{\mathrm{round}(N/2)}{round(N/2)} samples per side and restores the record
 afterwards. The cutoff follows from the amplitude \eqn{A} and the frequency
-of the analytic signal, interpolated at the minima and at the maxima of
-\eqn{A}; values above
-\eqn{0.9\pi} are lowered to \eqn{0.9\pi}, undefined or non-positive values
-are interpolated, and the zones marked by intermittency events, where the
-relative variation of the cutoff between consecutive maxima of the signal
-exceeds \eqn{\rho}, are replaced by interpolation.
+of the analytic signal. PCHIP interpolates the amplitude envelopes, the
+cutoff is bounded in cycles per sample, and two passes realign the
+intermittent spans between consecutive maxima before knot placement.
 
 The stopping rule aggregates the relative instantaneous bandwidth
-\eqn{\theta} over the samples from \eqn{\mathrm{round}(0.05N)}{round(0.05N)} to
+\eqn{\theta} after masking low-amplitude intervals and averaging between extrema.
+The test uses the samples from \eqn{\mathrm{round}(0.05N)}{round(0.05N)} to
 \eqn{\mathrm{round}(0.95N)}{round(0.95N)}: \eqn{h_s} is accepted when the mean of
 \eqn{\theta} is below \eqn{\xi (1 + (s + 1)/4)}, from \eqn{s = 1} in the
 first component and from \eqn{s = 0} in the later ones, or when the samples
@@ -63,7 +62,7 @@ guarantees the two classical IMF conditions.
 \value{
 A list with
 \item{modes}{Double matrix, samples by components.}
-\item{residue}{Numeric vector, the final residue.}
+\item{residue}{Numeric vector, the final residue returned separately from the modes, including when it is zero. pytvfemd reserves its last column for the residue when the mode limit is reached.}
 \item{iterations}{Integer vector, the subtractions of each component.}
 \item{converged}{Logical vector by component.}
 \item{stopReason}{\code{"terminalResidue"} or \code{"modeLimit"}.}

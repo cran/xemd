@@ -31,11 +31,10 @@
 # The maxima are those of .findExtrema, a plateau at its centre. The midpoint
 # rule retains the bandCount - 1 largest maxima, or all of them when fewer
 # exist, so that the number of bands adapts to K = M + 1
-# (ewt.sst.model.es.qmd:17); with b_0 = 0 and b_1 < ... < b_{K-1} the 0-based
-# bins of the retained maxima, Omega_j = pi (b_{j-1} + b_j) / N is the midpoint
-# of the DFT frequencies 2 pi b / N (descomposicion.model.es.qmd:117-121,
-# :135); ewtpy adds one bin. Equal values at the last retained maximum and the
-# first discarded one leave the selection undefined.
+# (ewt.sst.model.es.qmd:17). EWT_Boundaries_Detect in ewtpy adds one to each
+# zero-based midpoint before EWT1D scales by pi / length(s). Equivalently,
+# average the one-based peak positions, with position 1 for DC.
+# Equal heights across the selection cutoff leave the selection undefined.
 #
 # detection = NULL applies the midpoint rule to s. A detection list, completed
 # and checked by decomposeEWT, applies the boundary detection of the EWT code
@@ -71,8 +70,7 @@
         sort(Maxima[seq_len(Count), "position"])
     }
     placeMidpoints <- function(positions) {
-        Bins <- positions - 1
-        pi * (c(0, utils::head(Bins, -1L)) + Bins) / n
+        (c(1, utils::head(positions, -1L)) + positions) / 2 * pi / length(Spectrum)
     }
     if (is.null(detection)) return(placeMidpoints(selectMaxima(Spectrum, bandCount - 1)))
     if (is.null(bandCount)) {

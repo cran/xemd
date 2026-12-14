@@ -39,6 +39,16 @@ Grouped <- decomposeTSL(data.table::data.table(RecordID = "R1", TSL), method = "
 stopifnot(identical(names(Grouped$modes), c("RecordID", Keys, "mode", "t", "s")),
           isTRUE(all.equal(Grouped$modes$s, Decomposition$modes$s)))
 
+# Masked EMD reserves phase in TSL metadata and requires a mask suitable for all series.
+Sifting <- list(stopRule = "fixed", fixedSift = 1, maxModes = 1)
+PairControl <- list(masking = list(rule = "pair", frequency = 1, amplitude = 1), sifting = Sifting)
+PhaseError <- tryCatch(decomposeTSL(data.table::data.table(phase = 1L, TSL), method = "decomposeMEMD",
+                                    control = PairControl, by = character()), error = conditionMessage)
+stopifnot(identical(PhaseError, "metadata take the names of output columns: phase"),
+          rejects(decomposeTSL(TSL, method = "decomposeMEMD", control = PairControl, by = character())),
+          rejects(decomposeTSL(TSL, method = "decomposeMEMD", control = list(sifting = Sifting),
+                               by = character())))
+
 # An ensemble method draws its noise from the caller's stream by series; a
 # coupled method decomposes the components of a record together.
 set.seed(628)
@@ -61,6 +71,11 @@ Coupled <- decomposeTSL(TSL[TSL$ID == "AT"], method = "decomposeMVMD",
                         by = character())
 stopifnot("fitResidual" %in% names(Coupled), "centers" %in% names(Coupled),
           nrow(Coupled$fitResidual) == 2L * length(Time))
+Coupled <- decomposeTSL(TSL[TSL$ID == "AT"], method = "decomposeMVEMD",
+                        control = list(sifting = list(stopRule = "fixed", fixedSift = 1, maxModes = 1)),
+                        by = character())
+stopifnot(identical(Coupled$residue$OCID, rep(c("H1", "UP"), each = length(Time))),
+          identical(Coupled$modes$OCID, Coupled$residue$OCID))
 stopifnot(rejects(decomposeTSL(TSL[, c("ID", "t", "s")], method = "decomposeEMD",
                                control = list(sifting = list(stopRule = "doubleThreshold")),
                                by = character())),

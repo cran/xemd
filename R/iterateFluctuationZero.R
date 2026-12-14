@@ -37,11 +37,12 @@
 # leaves it undefined and the predicate false. Returns f^(Q) with Q the first
 # accepted q (converged TRUE) or maxIterations (converged FALSE).
 .iterateFluctuationZero <- function(signal, filter, tolerance, maxIterations) {
-    Rows <- (length(filter) - 1L) %/% 2L + seq_along(signal)
+    IDX <- (length(filter) - 1L) %/% 2L + seq_along(signal)
+    ReversedFilter <- rev(filter)
     Current <- signal
     for (q in seq_len(maxIterations)) {
         Previous <- Current
-        Current <- Previous - stats::convolve(Previous, rev(filter), type = "open")[Rows]
+        Current <- Previous - stats::convolve(Previous, y = ReversedFilter, type = "open")[IDX]
         if (isTRUE(.measureRelativeChange(previous = Previous, current = Current) <= tolerance)) {
             return(list(mode = Current, iterations = q, converged = TRUE))
         }

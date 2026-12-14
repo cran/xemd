@@ -10,24 +10,30 @@ isClose <- function(value, reference) {
 # phase is the one given: exact comparisons by rule, not results in double
 # precision, which compare with tolerance (all.equal).
 for (Case in Fixtures$scalar) {
-    OUT <- xemd:::.decomposeScalar(Case$signal, sifting = Case$sifting, acceptIncomplete = FALSE)
-    stopifnot(ncol(OUT$modes) == 0L, identical(OUT$residue, Case$signal),
-              length(OUT$converged) == 0L, OUT$termination$mode == 1L,
-              identical(OUT$termination$iterations, Case$iterations),
-              OUT$termination$stopReason == "insufficientExtrema")
     # The unchanged EMD entry still exposes its former incomplete candidate.
     Legacy <- decomposeEMD(Case$signal, sifting = Case$sifting)
     stopifnot(isFALSE(Legacy$converged[1L]), isTRUE(all.equal(Legacy$modes[, 1L], Case$mode)),
               isClose(rowSums(Legacy$modes) + Legacy$residue, Case$signal))
+    # One unperturbed realization exposes the retained mode through public EEMD.
+    Ensemble <- decomposeEEMD(Case$signal, noise = matrix(0, nrow = length(Case$signal), ncol = 1L),
+                              divisor = "realizations", sifting = Case$sifting)
+    stopifnot(ncol(Ensemble$modes) > 0L, isClose(Ensemble$modes[, 1L], Case$mode),
+              isFALSE(Ensemble$converged[1L]),
+              Ensemble$iterations[1L] == Case$iterations,
+              isClose(rowSums(Ensemble$modes) + Ensemble$residue, Case$signal))
 }
 Case <- Fixtures$initial
-OUT <- xemd:::.decomposeScalar(Case$signal, sifting = Case$sifting, acceptIncomplete = FALSE)
+OUT <- xemd:::.decomposeScalar(Case$signal, sifting = Case$sifting, includeTermination = TRUE)
 stopifnot(ncol(OUT$modes) == 0L, identical(OUT$residue, Case$signal),
           OUT$termination$iterations == 0L, OUT$termination$stopReason == "insufficientExtrema")
+Ensemble <- decomposeEEMD(Case$signal, noise = matrix(0, nrow = length(Case$signal), ncol = 1L),
+                          divisor = "realizations", sifting = Case$sifting)
+stopifnot(ncol(Ensemble$modes) == 0L, isClose(Ensemble$residue, Case$signal),
+          Ensemble$termination$iterations == 0L, Ensemble$termination$stopReason == "insufficientExtrema")
 
 for (Case in Fixtures$masked) {
     OUT <- xemd:::.decomposeMasked(Case$signal, schedule = function(k, residue) Case$stage,
-                                   phases = Case$phases, sifting = Case$sifting, acceptIncomplete = FALSE)
+                                   phases = Case$phases, sifting = Case$sifting)
     stopifnot(ncol(OUT$modes) == 0L, identical(OUT$residue, Case$signal),
               OUT$stopReason == "incompleteExtraction", all(OUT$termination$mode == 1L),
               identical(OUT$termination$phase, Case$phase), all(OUT$termination$iterations == 0L))
@@ -48,12 +54,12 @@ stopifnot(dim(OUT$modes)[2L] == 0L, identical(OUT$residue, Case$mode),
           OUT$termination$stopReason == "insufficientExtrema")
 
 # A candidate that reaches the iteration limit is kept, flagged FALSE, and the
-# extraction continues: the strict policy stops only on missing envelopes.
+# extraction continues.
 Time <- seq(0, 9, length.out = 500)
 Signal <- sin(pi * Time) + sin(2 * pi * Time) + sin(6 * pi * Time) + 0.5 * Time
 Limit <- list(stopRule = "SD", tolerance = 1e-12, maxSift = 1, boundary = "reflection")
-Strict <- xemd:::.decomposeScalar(Signal, sifting = xemd:::.checkSifting(Limit), acceptIncomplete = FALSE)
-Legacy <- xemd:::.decomposeScalar(Signal, sifting = xemd:::.checkSifting(Limit), acceptIncomplete = TRUE)
+Strict <- xemd:::.decomposeScalar(Signal, sifting = xemd:::.checkSifting(Limit), includeTermination = TRUE)
+Legacy <- xemd:::.decomposeScalar(Signal, sifting = xemd:::.checkSifting(Limit), includeTermination = FALSE)
 stopifnot(ncol(Strict$modes) >= 1L, all(Strict$converged %in% FALSE), all(Strict$iterations == 1L),
           Strict$termination$stopReason != "iterationLimit", isTRUE(all.equal(Strict$modes, Legacy$modes)))
 set.seed(628)
@@ -61,7 +67,7 @@ Noise <- matrix(rnorm(500 * 3), 500, 3)
 OUT <- decomposeEEMD(Signal, noise = Noise, amplitudeRatio = 0.2, divisor = "realizations", sifting = Limit)
 stopifnot(ncol(OUT$modes) >= 1L, all(OUT$converged %in% FALSE),
           all(OUT$termination$stopReason != "iterationLimit"))
-OUT <- decomposeMaskedEMD(Signal, samplingInterval = 1,
+OUT <- decomposeMEMD(Signal, samplingInterval = 1,
                           masking = list(rule = "uniformPhase", amplitudeRatio = 1, phaseCount = 4),
                           sifting = Limit)
 stopifnot(ncol(OUT$modes) >= 1L, all(OUT$converged %in% FALSE))

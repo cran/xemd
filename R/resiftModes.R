@@ -17,10 +17,7 @@ resiftModes <- function(modes, sifting) {
     stopifnot("modes must be a finite numeric matrix with at least two columns" =
                   is.matrix(modes) && is.numeric(modes) && ncol(modes) >= 2L && all(is.finite(modes)))
     modes <- matrix(as.double(modes), nrow = nrow(modes))
-    sifting <- .checkSifting(sifting)
-    if (sifting$stopRule == "consecutive") {
-        stop("sifting$stopRule must be SD, Snumber, doubleThreshold or fixed for scalar sifting")
-    }
+    sifting <- .checkScalarSifting(sifting)
     K <- ncol(modes)
     Extractions <- list()
     StopReason <- "chainComplete"

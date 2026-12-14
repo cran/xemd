@@ -5,7 +5,9 @@
 # Iterative filtering (lmd.model:224-299) by successive extraction: r_0 is
 # the signal; before extraction k the decomposition ends with
 # "terminalResidue" when r_{k-1} has at most one extremum and with
-# "modeLimit" when k - 1 equals maxModes. Otherwise the half width l_k follows
+# "modeLimit" when k - 1 equals maxModes. With periodic boundaries it stops with
+# "filterLongerThanSignal" before constructing a mask longer than the record.
+# Otherwise the half width l_k follows
 # from the extrema of r_{k-1} (.selectHalfWidth) and stays fixed during the
 # extraction, the supplied prototype filter is resampled to 2 l_k + 1 weights
 # (.resampleFilter), c_k = f^(Q_k) of the iteration with that filter
@@ -38,35 +40,41 @@ decomposeIF <- function(signal, filter, boundary, tolerance, maxIterations, stre
         "maxModes must be a whole number not below one or Inf" =
             is.numeric(maxModes) && length(maxModes) == 1L && !is.na(maxModes) &&
             maxModes >= 1 && maxModes == floor(maxModes))
-    signal <- as.vector(signal)
-    iterate <- switch(boundary, periodic = .iterateFluctuationPeriodic, zero = .iterateFluctuationZero)
-    Residue <- signal
-    Modes <- list()
+    Residue <- as.vector(signal)
+    n <- length(Residue)
+    Periodic <- boundary == "periodic"
+    iterate <- if (Periodic) .iterateFluctuationPeriodic else .iterateFluctuationZero
+    Extractions <- list()
     HalfWidth <- NULL
     repeat {
-        Extrema <- .findExtrema(Residue)
-        ExtremaCount <- nrow(Extrema$maxima) + nrow(Extrema$minima)
-        if (ExtremaCount <= 1L) {
+        k <- length(Extractions)
+        e <- .countExtrema(Residue)
+        if (e <= 1L) {
             StopReason <- "terminalResidue"
             break
         }
-        if (length(Modes) == maxModes) {
+        if (k == maxModes) {
             StopReason <- "modeLimit"
             break
         }
-        HalfWidth <- .selectHalfWidth(extremaCount = ExtremaCount, sampleCount = length(signal),
+        HalfWidth <- .selectHalfWidth(extremaCount = e, sampleCount = n,
                                       stretch = stretch, previous = HalfWidth)
-        Extraction <- iterate(Residue, filter = .resampleFilter(filter, halfWidth = HalfWidth),
-                              tolerance = tolerance, maxIterations = maxIterations)
-        Modes[[length(Modes) + 1L]] <- Extraction
-        Residue <- Residue - Extraction$mode
+        # The periodic IF oracle stops before constructing a mask longer than its input.
+        if (Periodic && 2 * HalfWidth + 1 > n) {
+            StopReason <- "filterLongerThanSignal"
+            break
+        }
+        OUT <- iterate(Residue, filter = .resampleFilter(filter, halfWidth = HalfWidth),
+                       tolerance = tolerance, maxIterations = maxIterations)
+        Extractions[[k + 1L]] <- OUT
+        Residue <- Residue - OUT$mode
     }
     list(
-        modes = matrix(as.double(unlist(lapply(Modes, `[[`, "mode"), use.names = FALSE)),
-                       nrow = length(signal), ncol = length(Modes)),
+        modes = matrix(as.double(unlist(lapply(Extractions, `[[`, "mode"), use.names = FALSE)),
+                       nrow = n, ncol = k),
         residue = Residue,
-        iterations = vapply(Modes, `[[`, integer(1L), "iterations"),
-        converged = vapply(Modes, `[[`, logical(1L), "converged"),
+        iterations = vapply(Extractions, `[[`, integer(1L), "iterations"),
+        converged = vapply(Extractions, `[[`, logical(1L), "converged"),
         stopReason = StopReason
     )
 }

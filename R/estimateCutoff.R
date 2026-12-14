@@ -9,27 +9,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2022-  Stefano Bianchi, Alessandro Longo
 
-# Local cut-off of TVF-EMD on a provisional signal (tvf.model:166-279), in
-# rad per sample. A and omega are the amplitude and the frequency of the
-# shared analytic signal, the frequency converted here from cycles per sample
-# (samplingInterval 1) to rad per sample (eq-tvf-analitica).
-# beta_1 and eta_1 interpolate A and the product omega A^2 at the minima of A,
-# beta_2 and eta_2 at its maxima (eq-tvf-beta-minima, eq-tvf-beta-maxima,
-# eq-tvf-eta-minima, eq-tvf-eta-maxima); the component amplitudes are
-# a_1 = (beta_2 + beta_1) / 2 and a_2 = (beta_2 - beta_1) / 2
-# (eq-tvf-amplitud-uno, eq-tvf-amplitud-dos) and the cutoff is
-# (eta_2 - eta_1) / (4 a_1 a_2), NA where a_1 a_2 = 0 (eq-tvf-corte,
-# tvf.model:279). The interpolation is the pchip of SciPy that pytvfemd 0.3.14
-# applies (pytvfemd.py:299-310), through pracma::pchip, which extrapolates
-# with its end pieces and needs three nodes; through two nodes it is the line.
-# A node at a half-integer plateau centre takes the mean frequency of its two
-# central samples. Returns NULL when A has fewer than two minima or two maxima
-# (pytvfemd.py:288) or a node frequency is undefined (imf.model:124).
+# TVF-specific amplitude endpoints and nonnegative instantaneous frequency.
 .estimateCutoff <- function(signal) {
     OUT <- computeInstantaneousAttributes(matrix(signal), samplingInterval = 1)
     Amplitude <- OUT$amplitude[, 1L]
-    Frequency <- 2 * pi * OUT$frequency[, 1L]
-    Extrema <- .findExtrema(Amplitude)
+    n <- length(Amplitude)
+    Amplitude[c(1L, n)] <- Amplitude[c(2L, n - 1L)]
+    Frequency <- 2 * pi * pmax(OUT$frequency[, 1L], 0)
+    Extrema <- .findExtremaEemd(Amplitude)
     if (nrow(Extrema$minima) < 2L || nrow(Extrema$maxima) < 2L) return(NULL)
     Product <- lapply(Extrema[c("minima", "maxima")], function(nodes) {
         Position <- nodes[, "position"]
@@ -37,21 +24,73 @@
     })
     if (anyNA(unlist(Product, use.names = FALSE))) return(NULL)
     Sample <- seq_along(signal)
-    interpolate <- function(nodes, value) {
-        Position <- nodes[, "position"]
-        if (length(Position) == 2L) {
-            return(value[1L] + (Sample - Position[1L]) * diff(value) / diff(Position))
-        }
-        pracma::pchip(Position, value, Sample)
-    }
-    Beta1 <- interpolate(Extrema$minima, Extrema$minima[, "value"])
-    Beta2 <- interpolate(Extrema$maxima, Extrema$maxima[, "value"])
-    Eta1 <- interpolate(Extrema$minima, Product$minima)
-    Eta2 <- interpolate(Extrema$maxima, Product$maxima)
+    Minima <- Extrema$minima[, "position"]
+    Maxima <- Extrema$maxima[, "position"]
+    Beta1 <- .tvfPchip(x = Minima, y = Extrema$minima[, "value"], at = Sample)
+    Beta2 <- .tvfPchip(x = Maxima, y = Extrema$maxima[, "value"], at = Sample)
+    Eta1 <- .tvfPchip(x = Minima, y = Product$minima, at = Sample)
+    Eta2 <- .tvfPchip(x = Maxima, y = Product$maxima, at = Sample)
     Components <- cbind(Beta2 + Beta1, Beta2 - Beta1, deparse.level = 0) / 2
     Denominator <- 4 * Components[, 1L] * Components[, 2L]
     Cutoff <- (Eta2 - Eta1) / Denominator
     Cutoff[Denominator == 0] <- NA_real_
     list(cutoff = Cutoff, amplitude = Components,
          eta = cbind(Eta1, Eta2, deparse.level = 0), analyticAmplitude = Amplitude)
+}
+
+# Cubic interpolation adapted from pracma 2.4.6, Hans W. Borchers, GPL (>= 3):
+# the evaluation of pchip and its slopes (.pchipslopes and .pchipend).
+# Outside the knots use the first or last polynomial, as in pracma::pchip.
+.tvfPchip <- function(x, y, at) {
+    n <- length(x)
+    if (n == 2L) return(y[1L] + (at - x[1L]) * diff(y) / diff(x))
+    stopifnot(is.numeric(x), is.numeric(y), is.numeric(at))
+    if (is.unsorted(x)) stop("Argument 'xi' must be a sorted vector of real numbers.")
+    if (length(y) != n) stop("Arguments 'xi', 'yi' must be vectors of equal length.")
+    if (n < 3L) stop("At least three points needed for cubic interpolation.")
+    h <- diff(x)
+    Secant <- diff(y) / h
+    # Three-point slope at an end, limited so that the cubic keeps the shape
+    # of the data; h and secant hold the end interval first.
+    endSlope <- function(h, secant) {
+        d <- ((2 * h[1L] + h[2L]) * secant[1L] - h[1L] * secant[2L]) / (h[1L] + h[2L])
+        if (sign(d) != sign(secant[1L])) return(0)
+        if (sign(secant[1L]) != sign(secant[2L]) && abs(d) > abs(3 * secant[1L])) {
+            return(3 * secant[1L])
+        }
+        d
+    }
+    # Interior slopes: weighted harmonic mean of the two secants where they
+    # share a sign, zero elsewhere.
+    Slope <- numeric(n)
+    IDX <- which(sign(Secant[-(n - 1L)]) * sign(Secant[-1L]) > 0) + 1L
+    u <- 2 * h[IDX] + h[IDX - 1L]
+    v <- h[IDX] + 2 * h[IDX - 1L]
+    Slope[IDX] <- (u + v) / (u / Secant[IDX - 1L] + v / Secant[IDX])
+    Slope[1L] <- endSlope(h[1:2], secant = Secant[1:2])
+    Slope[n] <- endSlope(h[c(n - 1L, n - 2L)], secant = Secant[c(n - 1L, n - 2L)])
+    Left <- Slope[-n]
+    Right <- Slope[-1L]
+    a <- (3 * Secant - 2 * Left - Right) / h
+    b <- (Left - 2 * Secant + Right) / h^2
+    IDX <- findInterval(at, x, all.inside = TRUE)
+    s <- at - x[IDX]
+    y[IDX] + s * (Slope[IDX] + s * (a[IDX] + s * b[IDX]))
+}
+
+.tvfCutoffEnvelope <- function(estimate) {
+    # Realignment works in cycles per sample; the phase integrator uses radians.
+    Cutoff <- estimate$cutoff / (2 * pi)
+    Peaks <- .findExtremaEemd(estimate$amplitude[, 2L])$maxima[, "position"]
+    if (length(Peaks) > 3L) {
+        Peaks <- 1L + round(Peaks - 1L)
+        Cutoff <- .tvfPchip(x = Peaks, y = Cutoff[Peaks], at = seq_along(Cutoff))
+    }
+    Cutoff
+}
+
+.tvfPrepareCutoff <- function(estimate, bandwidth, threshold) {
+    Cutoff <- pmin(0.5, pmax(0, .tvfCutoffEnvelope(estimate)))
+    Cutoff[which(bandwidth < threshold | Cutoff <= 0)] <- 1e-12
+    Cutoff
 }

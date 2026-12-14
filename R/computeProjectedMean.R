@@ -13,9 +13,11 @@
     for (d in seq_len(nrow(directions))) {
         Direction <- directions[d, ]
         Projection <- drop(signal %*% Direction)
-        Envelopes <- .buildEnvelopes(Projection, extrema = .findExtrema(Projection), boundary = boundary)
-        if (is.null(Envelopes)) return(list(mean = NULL, direction = d))
-        Mean <- Mean + outer(Envelopes$upper, Direction)
+        Nodes <- .extendExtrema(Projection, extrema = .findExtrema(Projection), boundary = boundary)
+        if (is.null(Nodes)) return(list(mean = NULL, direction = d))
+        Upper <- .interpolateSpline(position = Nodes$upper[, "position"], value = Nodes$upper[, "value"],
+                                    at = seq_along(Projection))
+        Mean <- Mean + outer(Upper, Direction)
     }
     list(mean = 2 * Mean / nrow(directions), direction = NA_integer_)
 }

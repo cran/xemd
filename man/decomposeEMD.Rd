@@ -44,21 +44,22 @@ examined once, in this order: the stopping rule accepts it
 under an adaptive rule, or the envelopes of \eqn{h_j} cannot be built
 (\code{converged} \code{FALSE}); otherwise one more subtraction follows.
 Non-convergence is reported in \code{converged}, without a warning.
-}
-\section{Sifting controls}{
+
+\strong{Sifting controls}
+
 The same list configures the extractor of \code{\link{decomposeEEMD}},
 \code{\link{decomposeCEEMD}}, \code{\link{decomposeCEEMDAN}},
 \code{\link{decomposeICEEMDAN}}, \code{\link{resiftModes}},
-\code{\link{decomposeMaskedEMD}}, \code{\link{decomposeIteratedMaskedEMD}},
+\code{\link{decomposeMEMD}}, \code{\link{decomposeIMEMD}},
 \code{\link{estimateMaskFrequency}} and, with the restrictions stated in
-their help pages, \code{\link{decomposeBEMD}}, \code{\link{decomposeMEMD}}
+their help pages, \code{\link{decomposeBEMD}}, \code{\link{decomposeMVEMD}}
 and \code{\link{decomposeNAMEMD}}. Counts are accepted as doubles with a
 whole value.
 \describe{
 \item{\code{stopRule}}{Categorical, without default: \code{"SD"},
 \code{"Snumber"}, \code{"doubleThreshold"} or \code{"fixed"}. The rule
 \code{"consecutive"} belongs to the vector sifting of
-\code{\link{decomposeMEMD}} and is rejected here.}
+\code{\link{decomposeMVEMD}} and is rejected here.}
 \item{\code{tolerance}}{Under \code{"SD"}: dimensionless threshold,
 greater than zero, without default. From \eqn{j = 1} the state is accepted
 when \eqn{\sum_n (h_{j-1}[n] - h_j[n])^2 / h_{j-1}[n]^2} is finite and
@@ -129,7 +130,10 @@ License; see the NOTICE file of the installed package.
 }
 \seealso{
 \code{\link{assessIMF}}, \code{\link{decomposeEEMD}},
-\code{\link{decomposeTSL}}
+\code{\link{decomposeTSL}}.
+
+\href{https://kanameishi.github.io/xemd/articles/xemd.html#empirical-mode-decomposition}{Empirical mode decomposition} and the
+\href{https://kanameishi.github.io/xemd/books/mathematics-en/_book/emd.model.en.html#eq-residuo-externo}{recurrence for the residue}.
 }
 \examples{
 Time <- seq(0, 9, length.out = 3000)

@@ -15,10 +15,7 @@ estimateMaskFrequency <- function(signal, samplingInterval, sifting) {
           is.finite(samplingInterval) && samplingInterval > 0)) {
         stop("samplingInterval must be a finite number of seconds greater than zero")
     }
-    sifting <- .checkSifting(sifting)
-    if (!sifting$stopRule %in% c("SD", "Snumber", "doubleThreshold", "fixed")) {
-        stop("sifting$stopRule must be SD, Snumber, doubleThreshold or fixed for scalar sifting")
-    }
+    sifting <- .checkScalarSifting(sifting)
     First <- .extractIMF(as.vector(signal), sifting = sifting)
     if (is.null(First)) {
         stop("signal has no first intrinsic mode function, so its mask frequency is undefined")

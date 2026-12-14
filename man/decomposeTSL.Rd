@@ -20,7 +20,7 @@ The other columns are metadata; they cannot take the names \code{mode},
 \code{iterations}, \code{converged}, \code{stopReason},
 \code{innerStopReason}, \code{frequency} or \code{boundary}.
 Also reserved for the selected method are \code{realization} for EEMD;
-\code{realization} and \code{sign} for CEEMD; \code{phase} for MaskedEMD;
+\code{realization} and \code{sign} for CEEMD; \code{phase} for MEMD;
 and \code{direction} for BEMD. \code{TSL} is
 not modified.}
 \item{method}{One of \code{\link{listDecompositions}()}.}
@@ -32,7 +32,7 @@ of \code{noise}; \code{\link{decomposeNAMEMD}} takes
 \code{noiseChannelCount} and \code{noiseRatio}, a finite number
 \eqn{\ge 0}, in place of \code{noiseChannels}. Controls in the units of the
 signal are rejected, because AT, VT and DT do not share units: the rule
-\code{"pair"} of \code{\link{decomposeMaskedEMD}} and any
+\code{"pair"} of \code{\link{decomposeMEMD}} and any
 \code{stopping$stopRule} of \code{\link{decomposeSVMD}} other than
 \code{"modeCount"}.}
 \item{by}{Character vector naming the metadata columns that identify a
@@ -60,7 +60,7 @@ Scalar methods decompose each \code{OCID} separately with the same
 controls. The coupled methods decompose the matrix of the \code{OCID} of a
 group in ascending order, without standardization:
 \code{\link{decomposeBEMD}} needs exactly two \code{OCID} and
-\code{\link{decomposeMEMD}} at least two; their \code{iterations},
+\code{\link{decomposeMVEMD}} at least two; their \code{iterations},
 \code{converged}, \code{stopReason} and \code{centers} are common and repeat
 for every \code{OCID}. The ensembles draw \code{realizationCount} unit
 normal realizations for each \code{OCID} from the random stream of the
@@ -91,8 +91,8 @@ that the method returns.}
 \item{diagnostics}{\code{mode}, \code{iterations}, \code{converged}, when
 the method returns iterations.}
 \item{termination}{\code{stopReason}, and \code{innerStopReason} for
-\code{\link{decomposeIteratedMaskedEMD}}, when the method returns a
-termination. EEMD, CEEMD, MaskedEMD and BEMD carry the columns and rows of
+\code{\link{decomposeIMEMD}}, when the method returns a
+termination. EEMD, CEEMD, MEMD and BEMD carry the columns and rows of
 their native \code{termination} data frame, with the series keys added;
 the BEMD row repeats for both channels. In these rows \code{mode} identifies
 the next attempted extraction, not a returned mode; \code{diagnostics}

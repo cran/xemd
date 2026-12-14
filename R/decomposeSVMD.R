@@ -2,18 +2,21 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Part of xemd: free software under the GNU Affero General Public License, version 3 or later, see <https://www.gnu.org/licenses/>.
 # Text and data mining reserved for any use not licensed under the AGPL-3: see <https://kanameishi.github.io/tdm-policy.html>.
-# Successive variational mode decomposition (vmd.extensiones.es.qmd:165-350) of
-# a signal sampled every samplingInterval seconds. Mode L is extracted from the
-# whole signal with the centers of modes 1, ..., L - 1 fixed
-# (eq-svmd-particion), starting from initialCenter in Hz; frequencies are in Hz
+# Successive variational mode decomposition of a signal sampled every
+# samplingInterval seconds, with each mode extracted as svmd.m 1.1.1 of Nazari
+# and Sakhaei (File Exchange 98649) does it: on the bins from DC to the last
+# positive one of the reflected record, from a zero spectrum and initialCenter
+# in Hz, under the penalty of the modes already stored. Frequencies are in Hz
 # at the interface and in rad/s inside, where alpha and maxAlpha have units of
-# s^2. Modes keep the extraction order. stopping ends the extraction: rule
-# "modeCount" after stopping$modeCount modes; rule "noisePower" when the mean
-# square of the residual on the observed samples (eq-svmd-potencia-residual)
-# meets eq-svmd-parada-exterior with stopping$noisePower in squared signal
-# units and stopping$noiseTolerance, or after stopping$maxModes modes (default
-# Inf). The defaults initialCenter = 0 and maxIterations = 299 are those of the
-# authors' svmd.m 1.1.1.
+# s^2; the authors' unit of alpha, for frequencies in cycles per sample, is
+# (samplingInterval / (2 pi))^2 s^2. Modes keep the extraction order, and a
+# record of odd length keeps the last sample that svmd.m:75-77 drops. stopping
+# ends the extraction: rule "modeCount" after stopping$modeCount modes; rule
+# "noisePower" when the mean square of the residual on the observed samples
+# (vmd.extensiones.es.qmd, eq-svmd-potencia-residual) meets
+# eq-svmd-parada-exterior with stopping$noisePower in squared signal units and
+# stopping$noiseTolerance, or after stopping$maxModes modes (default Inf). The
+# defaults initialCenter = 0 and maxIterations = 299 are those of svmd.m.
 decomposeSVMD <- function(signal, samplingInterval, initialCenter = 0, alpha,
                           maxAlpha, tau, tolerance, maxIterations = 299,
                           stopping) {
@@ -47,18 +50,18 @@ decomposeSVMD <- function(signal, samplingInterval, initialCenter = 0, alpha,
             is.list(stopping) && is.character(stopping[["stopRule"]]) &&
             length(stopping[["stopRule"]]) == 1L &&
             stopping[["stopRule"]] %in% c("noisePower", "modeCount"))
-    if (stopping[["stopRule"]] == "noisePower" &&
-        !"maxModes" %in% names(stopping)) {
+    Rule <- stopping[["stopRule"]]
+    if (Rule == "noisePower" && !"maxModes" %in% names(stopping)) {
         stopping$maxModes <- Inf
     }
     Fields <- list(noisePower = c("stopRule", "noisePower", "noiseTolerance",
                                   "maxModes"),
                    modeCount = c("stopRule", "modeCount"))
-    Fields <- Fields[[stopping[["stopRule"]]]]
+    Fields <- Fields[[Rule]]
     stopifnot("stopping must hold exactly the fields of its stopRule" =
                   length(stopping) == length(Fields) &&
                   setequal(names(stopping), Fields))
-    if (stopping[["stopRule"]] == "modeCount") {
+    if (Rule == "modeCount") {
         stopifnot("stopping$modeCount must be a whole number not below one" =
                       is.numeric(stopping[["modeCount"]]) &&
                       length(stopping[["modeCount"]]) == 1L &&
@@ -66,7 +69,7 @@ decomposeSVMD <- function(signal, samplingInterval, initialCenter = 0, alpha,
                       stopping[["modeCount"]] >= 1 &&
                       stopping[["modeCount"]] == floor(stopping[["modeCount"]]))
     }
-    if (stopping[["stopRule"]] == "noisePower") {
+    if (Rule == "noisePower") {
         stopifnot(
             "stopping$noisePower must be a finite number greater than zero" =
                 is.numeric(stopping[["noisePower"]]) &&
@@ -89,29 +92,53 @@ decomposeSVMD <- function(signal, samplingInterval, initialCenter = 0, alpha,
     signal <- as.vector(signal)
     Transform <- .transformReflection(signal = signal,
                                       samplingInterval = samplingInterval)
-    Modes <- matrix(0, nrow = length(signal), ncol = 0)
+    n <- length(signal)
+    Spectrum <- Transform$spectrum[seq_len(n), 1L]
+    AngularFrequency <- Transform$angularFrequency[seq_len(n)]
+    # Penalties of svmd.m:154 and 233-250, with Unit s^2 the 1 of the authors'
+    # alpha: alpha, then e^1, ..., e^M with M the first whole number within 1
+    # of log(maxAlpha), then maxAlpha - 1, ending at the first value above
+    # maxAlpha - 1. The mode is stored with the last one plus 1, and plus 1
+    # again when that is below maxAlpha + 1 (svmd.m:241-243, 276).
+    Unit <- (samplingInterval / (2 * pi))^2
+    Alphas <- c(alpha,
+                Unit * exp(seq_len(max(0, ceiling(log(maxAlpha / Unit) - 1)))),
+                maxAlpha - Unit)
+    Alphas <- Alphas[seq_len(match(TRUE, Alphas > maxAlpha - Unit,
+                                   nomatch = length(Alphas)))]
+    StoredAlpha <- Alphas[length(Alphas)] + Unit
+    if (StoredAlpha < maxAlpha + Unit) StoredAlpha <- StoredAlpha + Unit
+    # svmd.m:418-421 in the order of stats::fft, as decomposeMVMD: the Nyquist
+    # bin copies the conjugate of the last positive one, and the conjugates of
+    # the non-DC bins follow mirrored.
+    IDX <- c(n, rev(seq_len(n)[-1L]))
+    Penalty <- numeric(n)
+    Modes <- matrix(0, nrow = n, ncol = 0)
     Centers <- numeric()
     Iterations <- integer()
     Converged <- logical()
     StopReason <- NULL
     while (is.null(StopReason)) {
         Mode <- .extractVariationalMode(
-            spectrum = Transform$spectrum[, 1L],
-            angularFrequency = Transform$angularFrequency,
-            previousCenters = Centers, initialCenter = 2 * pi * initialCenter,
-            alpha = alpha, maxAlpha = maxAlpha, tau = tau,
-            tolerance = tolerance, maxIterations = maxIterations)
+            spectrum = Spectrum, angularFrequency = AngularFrequency,
+            penalty = Penalty, initialCenter = 2 * pi * initialCenter,
+            alphas = Alphas, tau = tau, tolerance = tolerance,
+            maxIterations = maxIterations)
+        # svmd.m:304-305: the stored center and alpha of the mode penalize the
+        # later ones, with +Inf at a bin equal to that center.
+        Penalty <- Penalty +
+            1 / (StoredAlpha * (AngularFrequency - Mode$center)^2)^2
+        AUX <- Mode$modeSpectrum
         Modes <- cbind(Modes, .restoreObserved(
-            spectrum = matrix(Mode$modeSpectrum),
+            spectrum = matrix(c(AUX, Conj(AUX[IDX]))),
             observed = Transform$observed))
         Centers <- c(Centers, Mode$center)
         Iterations <- c(Iterations, Mode$iterations)
         Converged <- c(Converged, Mode$converged)
-        if (stopping[["stopRule"]] == "modeCount" &&
-            ncol(Modes) == stopping[["modeCount"]]) {
+        if (Rule == "modeCount" && ncol(Modes) == stopping[["modeCount"]]) {
             StopReason <- "modeCount"
         }
-        if (stopping[["stopRule"]] == "noisePower") {
+        if (Rule == "noisePower") {
             Power <- mean((signal - rowSums(Modes))^2)
             Met <- abs(stopping[["noisePower"]] - Power) /
                 stopping[["noisePower"]] < stopping[["noiseTolerance"]]

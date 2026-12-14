@@ -37,7 +37,10 @@ with \code{"modeLimit"} when \eqn{k - 1} equals \code{maxModes}. Otherwise
 the half width is \eqn{l_k = 2\,\mathrm{round}(\mathrm{stretch}\, N / E)}{l_k = 2 round(stretch N / E)}
 for the \eqn{E} extrema of \eqn{r_{k-1}}; from the second extraction a value
 that does not exceed the previous half width becomes
-\eqn{\lceil 1.1\, l_{k-1} \rceil}{ceiling(1.1 l_{k-1})}. The prototype is resampled to
+\eqn{\lceil 1.1\, l_{k-1} \rceil}{ceiling(1.1 l_{k-1})}. For
+\code{boundary = "periodic"}, if \eqn{2 l_k + 1 > N}, the decomposition
+returns the current residue with \code{"filterLongerThanSignal"} before
+extracting another component. Otherwise the prototype is resampled to
 \eqn{2 l_k + 1} weights and the iteration
 \deqn{f^{(q)} = f^{(q-1)} - \mathcal{L}_w f^{(q-1)}, \qquad f^{(0)} = r_{k-1},}{f^(q) = f^(q-1) - L_w f^(q-1), f^(0) = r_{k-1},}
 with \eqn{\mathcal{L}_w}{L_w} the moving average under \code{boundary}, stops at
@@ -47,8 +50,11 @@ the first \eqn{q} with
 (\code{converged} \code{FALSE}). Then \eqn{c_k = f^{(Q)}} and
 \eqn{r_k = r_{k-1} - c_k}. A shrinking prototype is integrated over
 rescaled bins; an enlarged one is interpolated linearly and normalized to a
-unit absolute sum. The components are not shown to satisfy the counting
-conditions of intrinsic mode functions.
+unit absolute sum. If the half width is zero and the resampled filter has
+unit weight, a periodic extraction can leave the residue unchanged. In this
+case a finite \code{maxModes} bounds the number of extractions.
+The components are not shown to satisfy the counting conditions of intrinsic
+mode functions.
 }
 \value{
 A list with
@@ -57,7 +63,8 @@ A list with
 \item{iterations}{Integer vector, the iterations \eqn{Q} of each
 component.}
 \item{converged}{Logical vector by component.}
-\item{stopReason}{\code{"terminalResidue"} or \code{"modeLimit"}.}
+\item{stopReason}{\code{"terminalResidue"}, \code{"modeLimit"}, or
+\code{"filterLongerThanSignal"} for a periodic filter longer than the signal.}
 }
 \references{
 Cicone, A. and Zhou, H. (2018). Numerical Analysis for Iterative Filtering

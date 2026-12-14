@@ -9,11 +9,12 @@
 # (eq-vmd-escala-alpha). tau > 0 solves the constrained problem and tau = 0 the
 # penalized one with zero multipliers (vmd.extensiones.es.qmd:143);
 # fixedZeroCenter keeps the first center at 0 while its coordinates are still
-# updated, as DC = true in the authors' MVMD.m 1.0.1. Sweeps start from zero
-# modes and multipliers and stop when the relative change over modes and
-# channels (eq-mvmd-parada) falls below tolerance, which cannot happen before
-# the second sweep, or after maxIterations sweeps; the default 499 is the limit
-# of MVMD.m 1.0.1 (500 states).
+# updated, as DC = true in MVMD.m 1.0.1 of ur Rehman and Aftab (File Exchange
+# 72814). As in that code, sweeps start from zero modes and multipliers, run
+# on the bins from DC to the last positive one, and stop when the authors'
+# change between sweeps falls to tolerance or after maxIterations sweeps; the
+# last sweep is returned. The default 499 is the limit of MVMD.m 1.0.1 (500
+# states). With one channel this is the computation of decomposeVMD.
 decomposeMVMD <- function(signal, samplingInterval, initialCenters, alpha, tau,
                           fixedZeroCenter, tolerance, maxIterations = 499) {
     stopifnot(
@@ -49,31 +50,38 @@ decomposeMVMD <- function(signal, samplingInterval, initialCenters, alpha, tau,
     signal <- matrix(as.vector(signal), nrow = nrow(signal))
     Transform <- .transformReflection(signal = signal,
                                       samplingInterval = samplingInterval)
-    BinCount <- nrow(Transform$spectrum)
+    n <- nrow(signal)
+    IDX <- seq_len(n)
+    Spectrum <- Transform$spectrum[IDX, , drop = FALSE]
+    AngularFrequency <- Transform$angularFrequency[IDX]
     ModeCount <- length(initialCenters)
-    State <- list(modeSpectra = array(0i, dim = c(BinCount, ModeCount,
-                                                  ncol(signal))),
+    State <- list(modeSpectra = array(0i, dim = c(n, ModeCount, ncol(signal))),
                   angularCenters = 2 * pi * initialCenters,
-                  multiplier = matrix(0i, nrow = BinCount, ncol = ncol(signal)))
+                  multiplier = matrix(0i, nrow = n, ncol = ncol(signal)))
     for (Iteration in seq_len(maxIterations)) {
         Previous <- State$modeSpectra
-        State <- .sweepVMD(spectrum = Transform$spectrum,
-                           modeSpectra = Previous,
+        State <- .sweepVMD(spectrum = Spectrum, modeSpectra = Previous,
                            angularCenters = State$angularCenters,
                            multiplier = State$multiplier,
-                           angularFrequency = Transform$angularFrequency,
+                           angularFrequency = AngularFrequency,
                            alpha = alpha, tau = tau,
                            fixedZeroCenter = fixedZeroCenter)
-        Converged <- .measureSweepChange(current = State$modeSpectra,
-                                         previous = Previous) < tolerance
+        # MVMD.m:199-205 and VMD.m:136-140. The conjugate transpose of
+        # conj(delta) gives delta. The omitted negative bins are zero
+        # throughout the authors' iteration.
+        Change <- colSums((State$modeSpectra - Previous)^2) / (2 * n)
+        Converged <- Mod(.Machine$double.eps + sum(Change)) <= tolerance
         if (Converged) break
     }
-    # The T x (K C) matrix of the mode spectra restores to samples x modes x
-    # channels.
+    # MVMD.m:213-219 and VMD.m:149-165 in unshifted FFT order. Nyquist copies
+    # the conjugate of the last positive bin, followed by the mirrored non-DC
+    # bins. The T x (K C) matrix of the mode spectra restores to samples x
+    # modes x channels.
+    AUX <- matrix(State$modeSpectra, nrow = n)
+    IDX <- c(n, rev(seq_len(n)[-1L]))
     Modes <- array(.restoreObserved(
-        spectrum = matrix(State$modeSpectra, nrow = BinCount),
-        observed = Transform$observed), dim = c(nrow(signal), ModeCount,
-                                                ncol(signal)))
+        spectrum = rbind(AUX, Conj(AUX[IDX, , drop = FALSE])),
+        observed = Transform$observed), dim = c(n, ModeCount, ncol(signal)))
     list(modes = Modes,
          fitResidual = signal - rowSums(aperm(Modes, c(1L, 3L, 2L)),
                                         dims = 2L),

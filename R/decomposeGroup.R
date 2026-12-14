@@ -22,7 +22,7 @@
         Arguments$noiseChannels <- control[["noiseRatio"]] * sqrt(mean(apply(series, 2L, stats::sd)^2)) *
             .generateNoise(nrow(series), control[["noiseChannelCount"]])
     }
-    if (method %in% c("decomposeBEMD", "decomposeMEMD", "decomposeNAMEMD", "decomposeMVMD")) {
+    if (method %in% c("decomposeBEMD", "decomposeMVEMD", "decomposeNAMEMD", "decomposeMVMD")) {
         AUX <- do.call(method, c(list(signal = series), Arguments))
         lapply(seq_len(ncol(series)), function(c) {
             Channel <- AUX

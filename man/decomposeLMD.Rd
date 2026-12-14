@@ -29,32 +29,44 @@ passes that LMD 1.2.1 reaches by default.}
 product functions; default \code{Inf}.}
 }
 \details{
-The local levels of a function use as nodes its interior extrema and its
-first and last samples: consecutive nodes \eqn{n_i, n_{i+1}} give the mean
+Each isolated interior extremum supplies one node. A plateau extremum
+supplies its first and last samples. The first and last samples of the
+signal are included as nodes only when all interior extrema are isolated.
+Consecutive node values \eqn{n_i, n_{i+1}} give the mean
 \eqn{m_i = (n_i + n_{i+1}) / 2} and the magnitude
-\eqn{a_i = |n_i - n_{i+1}| / 2}, held between the two nodes. Both levels are
-smoothed by a repeated uniform moving average whose half width follows from
-the largest gap between nodes and shrinks at the borders; passes repeat
-while two consecutive samples are equal, up to \code{maxSmoothPasses}.
+\eqn{a_i = |n_i - n_{i+1}| / 2}, held between the two nodes. Samples
+outside the first or last node take the levels of the nearest pair. Both levels are
+smoothed by a triangular moving average whose half width follows from the
+largest gap between nodes. At each end of the signal, the window uses the
+available samples and divides their weighted sum by the sum of the retained
+weights. Each pass rounds the smoothed values to seven decimal places.
+Smoothing stops when all adjacent values differ, including the last value
+and the first, or after \code{maxSmoothPasses} passes.
 
 From \eqn{s_0 = r_{p-1}}, iteration \eqn{q} forms
 \deqn{s_q = \frac{s_{q-1} - m_q}{a_q}}{s_q = (s_{q-1} - m_q) / a_q}
-with the smoothed levels of \eqn{s_{q-1}}. The extraction ends without that
+with the smoothed levels of \eqn{s_{q-1}}. Where the smoothed magnitude is
+not positive, which the rounding can yield, \eqn{a_q} takes the value
+\eqn{1 - 10^{-4}}{1 - 1e-4}, as in LMD 1.2.1. The extraction ends without that
 normalization, with \code{converged} \code{TRUE}, when one of the two
-tolerances is met; it ends with \code{converged} \code{FALSE} when
-\eqn{s_{q-1}} has at most one extremum or after \code{maxIterations}
+tolerances is met. It ends with \code{converged} set to \code{FALSE} when
+\eqn{s_{q-1}} has three or fewer nodes or after \code{maxIterations}
 normalizations. With \eqn{Q} normalizations, the product function is
-\eqn{a_1 \cdots a_Q s_Q}{a_1 ... a_Q s_Q} and \eqn{r_p = r_{p-1} - PF_p}. Before extraction
-\eqn{p} the decomposition ends with \code{"terminalResidue"} when
-\eqn{r_{p-1}} has at most one extremum and with \code{"modeLimit"} when
-\eqn{p - 1} equals \code{maxModes}. A product function combines an
+\eqn{a_1 \cdots a_Q s_Q}{a_1 ... a_Q s_Q} and \eqn{r_p = r_{p-1} - PF_p}.
+Before each extraction the decomposition checks \code{maxModes} first.
+Reaching it gives \code{"modeLimit"}. Otherwise a monotone residue or
+fewer than three nodes gives \code{"terminalResidue"}. With exactly three
+nodes in a nonmonotone residue, the residue itself becomes the last product
+with zero normalizations and \code{converged} set to \code{FALSE}. Subtracting
+that product leaves a zero residue. A product function combines an
 accumulated amplitude envelope with a normalized oscillation; this
 construction does not impose the IMF envelope conditions of EMD.
 
 In the first iteration \eqn{a_1} and \eqn{s_0 = r_{p-1}} carry the units of
 the signal, so both tolerances compare magnitudes in those units with
-dimensionless quantities; the result depends on the unit only when the
-initial magnitude approaches 1 in that unit.
+dimensionless quantities; the result depends on the unit when the initial
+magnitude approaches 1 in that unit and, through the rounding, when the
+levels approach \eqn{10^{-7}}{1e-7} in that unit.
 }
 \value{
 A list with
@@ -62,12 +74,10 @@ A list with
 \item{residue}{Numeric vector, the final residue.}
 \item{iterations}{Integer vector, the number \eqn{Q} of normalizations of
 each product function.}
-\item{converged}{Logical vector by product function.}
-\item{stopReason}{\code{"terminalResidue"} or \code{"modeLimit"}.}
-}
-\section{Conditions}{
-A local magnitude that is not positive leaves the normalization undefined
-and stops the function with an error of class \code{xemdZeroEnvelope}.
+\item{converged}{Logical vector indicating whether a tolerance ended each
+product extraction.}
+\item{stopReason}{\code{"modeLimit"} if the product limit was reached,
+otherwise \code{"terminalResidue"}.}
 }
 \references{
 Smith, J. S. (2005). The local mean decomposition and its application to

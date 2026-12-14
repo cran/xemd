@@ -9,44 +9,70 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2022-  Stefano Bianchi, Alessandro Longo
 
-# Realigned cut-off of TVF-EMD in rad per sample (tvf.model:281-295). The
-# cutoff above 0.9 pi (0.45 cycles per sample) is set to 0.9 pi and the samples
-# where it is undefined or not positive are replaced by the pchip interpolation
-# of the positive ones, the first and the last sample taking the first and the
-# last positive value, as pytvfemd 0.3.14 treats the domain of the cutoff
-# (tvf.model:279; pytvfemd.py:97-99, :213-232, :249-250). Then algorithm 2:
-# with u_i the maxima of signal, an event e_j is
-# declared at u_i when the cutoff over [u_i, u_{i+1}) has a positive minimum
-# and (max - min) / min > threshold (eq-tvf-intermitencia); it rises or falls
-# with the sign of cutoff(u_{i+1}) - cutoff(u_i), a half-integer position
-# taking the mean of its two central samples. Between three neighbouring
-# events a rising e_j makes [e_{j-1}, e_j) a low zone and a falling e_j makes
-# [e_j, e_{j+1}) one; the low zones are replaced by the pchip interpolation of
-# the rest (pytvfemd.py:231-232). Returns NULL when fewer than three samples
-# have a positive cutoff, the nodes that pracma::pchip needs.
-.realignCutoff <- function(cutoff, signal, threshold) {
-    Sample <- seq_along(cutoff)
-    cutoff <- pmin(cutoff, 0.9 * pi)
-    Inside <- !is.na(cutoff) & cutoff > 0
-    if (sum(Inside) < 3L) return(NULL)
-    Border <- c(1L, length(cutoff))
-    cutoff[Border] <- cutoff[range(which(Inside))]
-    Inside[Border] <- TRUE
-    if (!all(Inside)) cutoff[!Inside] <- pracma::pchip(Sample[Inside], cutoff[Inside], Sample[!Inside])
-    Maxima <- .findExtrema(signal)$maxima[, "position"]
-    Span <- findInterval(Sample, Maxima)
-    MASK <- Span >= 1L & Span < length(Maxima)
-    Lowest <- tapply(cutoff[MASK], Span[MASK], min)
-    Highest <- tapply(cutoff[MASK], Span[MASK], max)
-    IDX <- as.integer(names(Lowest))[Lowest > 0 & (Highest - Lowest) / Lowest > threshold]
-    valueAt <- function(position) (cutoff[floor(position)] + cutoff[ceiling(position)]) / 2
-    Events <- Maxima[IDX]
-    Edges <- sign(valueAt(Maxima[IDX + 1L]) - valueAt(Events))
-    Low <- logical(length(cutoff))
-    for (j in seq_along(Events)[-c(1L, length(Events))]) {
-        if (Edges[j] > 0) Low <- Low | (Sample >= Events[j - 1L] & Sample < Events[j])
-        if (Edges[j] < 0) Low <- Low | (Sample >= Events[j] & Sample < Events[j + 1L])
+.tvfReflect <- function(record, padding) {
+    n <- length(record)
+    Side <- seq_len(min(padding, n - 1L))
+    c(rev(record[1L + Side]), record, record[n - Side])
+}
+
+.tvfRealignPass <- function(cutoff, peaks, record, padding, threshold) {
+    # pytvfemd.py:180-211. Zero all spans identified on the untouched input
+    # before detecting changes between consecutive maxima.
+    Original <- cutoff
+    intermittent <- function(values) {
+        Low <- min(values)
+        isTRUE((max(values) - Low) / Low > threshold)
     }
-    if (any(Low)) cutoff[Low] <- pracma::pchip(Sample[!Low], cutoff[!Low], Sample[Low])
+    if (length(peaks) >= 3L) {
+        for (i in 2L:(length(peaks) - 1L)) {
+            Span <- peaks[i - 1L]:peaks[i + 1L]
+            if (intermittent(Original[Span])) cutoff[Span] <- 0
+        }
+    }
+    Left <- seq_len(max(0L, length(peaks) - 1L))
+    Events <- Left[vapply(Left, function(i) intermittent(cutoff[peaks[i]:peaks[i + 1L]]), logical(1))]
+    Edges <- cutoff[peaks[Events + 1L]] - cutoff[peaks[Events]]
+    Nodes <- peaks[Events]
+    if (length(Nodes) >= 3L) {
+        for (i in 2L:(length(Nodes) - 1L)) {
+            if (Edges[i] > 0) cutoff[Nodes[i - 1L]:Nodes[i]] <- 0
+            if (Edges[i] < 0) cutoff[Nodes[i]:Nodes[i + 1L]] <- 0
+        }
+    }
+
+    # The original reflects the trimmed record and interpolates its shorter
+    # support over the full extended grid.
+    n <- length(record)
+    Inner <- record[(round(0.1 * n) + 1L):(round(0.9 * n) - 1L)]
+    Short <- cutoff[Inner]
+    Short[Short < 1e-9] <- 0
+    Padded <- .tvfReflect(Short, padding = padding)
+    Support <- which(cutoff > 1e-9)
+    Ends <- c(1L, length(Padded))
+    Padded[Ends] <- if (any(Padded > 1e-9) && length(Support)) {
+        cutoff[range(Support)]
+    } else cutoff[c(1L, length(cutoff))]
+    FitNodes <- which(Padded != 0)
+    if (length(FitNodes) < 2L) return(NULL)
+    Grid <- seq_along(cutoff)
+    Fit <- .tvfPchip(x = FitNodes, y = Padded[FitNodes], at = Grid)
+    if (!(any(Nodes %in% Inner) && any(Padded[Inner] > 1e-9, na.rm = TRUE))) {
+        Original[Original < 1e-9] <- 0
+        Original[c(1L, length(Original))] <- Fit[c(1L, length(Fit))]
+        Keep <- which(Original != 0)
+        if (length(Keep) < 2L) return(NULL)
+        Fit <- .tvfPchip(x = Keep, y = Original[Keep], at = Grid)
+    }
+    pmin(0.45, pmax(0, Fit))
+}
+
+.tvfRealignCutoff <- function(cutoff, signal, record, padding, threshold) {
+    if (any(!is.finite(cutoff))) return(NULL)
+    Peaks <- 1L + round(.findExtremaEemd(signal)$maxima[, "position"] - 1L)
+    for (i in 1:2) {
+        cutoff <- .tvfRealignPass(cutoff, peaks = Peaks, record = record, padding = padding, threshold = threshold)
+        if (is.null(cutoff)) return(NULL)
+        cutoff <- .tvfReflect(cutoff[record], padding = padding)
+    }
     cutoff
 }

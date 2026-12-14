@@ -3,9 +3,8 @@
 \encoding{UTF-8}
 \title{Complete Ensemble Empirical Mode Decomposition with Adaptive Noise}
 \description{
-Extracts each mode as the average first mode of the common residue perturbed
-by the modes of supplied noise realizations, with a constant ratio of the
-noise to the residue at each stage.
+Extracts each mode by averaging first-mode contributions across a noise ensemble.
+The first stage adds the supplied noise. Later stages use its extracted modes.
 }
 \usage{
 decomposeCEEMDAN(signal, noise, amplitudeRatio = 0.2, sifting)
@@ -17,9 +16,9 @@ decomposeCEEMDAN(signal, noise, amplitudeRatio = 0.2, sifting)
 and one column per realization, \eqn{M \ge 1}; column \eqn{m} is a
 realization \eqn{w^{(m)}} of unit variance, used as supplied. The function
 draws no random numbers.}
-\item{amplitudeRatio}{Dimensionless ratio \eqn{\varepsilon \ge 0}{epsilon >= 0} of the
-perturbation to the standard deviation of the residue at each stage
-(divisor \eqn{N - 1}). Default \code{0.2}, as in
+\item{amplitudeRatio}{Dimensionless factor \eqn{\varepsilon \ge 0}{epsilon >= 0}
+applied to the sample standard deviation of the common residue.
+Default \code{0.2}, as in
 \code{\link{decomposeEEMD}}.}
 \item{sifting}{Named list of sifting controls, as in
 \code{\link{decomposeEMD}}; the rule \code{"consecutive"} is rejected. The
@@ -32,14 +31,17 @@ Each column of \code{noise} is decomposed once with \code{sifting},
 the decomposition, in this order, with \code{"terminalResidue"} when it has
 at most one extremum, with \code{"modeLimit"} when \eqn{k - 1} equals
 \code{sifting$maxModes} and with \code{"insufficientExtrema"} when its
-envelopes cannot be built. Stage \eqn{k} perturbs \eqn{r_{k-1}} with
+envelopes cannot be built. At the first stage, the perturbation is
+\eqn{p^{(m)} = \varepsilon \, \mathrm{sd}(x) w^{(m)}} using the supplied noise.
+For \eqn{k \ge 2}, the perturbation is
 \eqn{p^{(m)} = \beta_{k-1}^{(m)} \eta_{k-1}^{(m)}},
 \eqn{\beta_{k-1}^{(m)} = \varepsilon \, \mathrm{sd}(r_{k-1}) / \mathrm{sd}(\eta_{k-1}^{(m)})}{beta_{k-1}^{(m)} = epsilon sd(r_{k-1}) / sd(eta_{k-1}^{(m)})},
-and computes
+and each stage computes
 \deqn{d_k = \frac{1}{M} \sum_{m=1}^{M} E_1\left(r_{k-1} + p^{(m)}\right), \qquad r_k = r_{k-1} - d_k.}{d_k = (1/M) sum_m E_1(r_{k-1} + p^(m)), r_k = r_{k-1} - d_k.}
-A realization without \eqn{\eta_{k-1}} contributes a null perturbation, and
-a perturbed residue without a first mode contributes zero; both stay in the
-divisor \eqn{M}.
+From the second stage, a realization without the requested noise mode uses the
+unperturbed common residue as its input. When the noise mode is available but
+extraction fails, that realization contributes the common residue to the average.
+Every realization stays in the divisor \eqn{M}.
 }
 \value{
 A list with
@@ -54,7 +56,7 @@ could not begin, \code{NA} when all completed fixed sifting.}
 \code{"insufficientExtrema"}.}
 }
 \section{Conditions}{
-A noise mode of zero standard deviation leaves its scale undefined and
+From the second stage, a noise mode of zero standard deviation leaves its scale undefined and
 stops the function with an error of class \code{xemdZeroEnergy}.
 }
 \references{

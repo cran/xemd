@@ -14,9 +14,12 @@
 # (mascaras.implementation:211-213), the mode c_k is the average of
 # E_1 over r_{k-1} plus each mask (eq-mascaras-upemd-primero,
 # eq-mascaras-multinivel-modo) and r_k = r_{k-1} - c_k
-# (eq-mascaras-multinivel-residuo). MaskedEMD rejects the whole stage if any
-# phase is incomplete; itEMD retains its existing partial-stage policy.
-.decomposeMasked <- function(signal, schedule, phases, sifting, acceptIncomplete) {
+# (eq-mascaras-multinivel-residuo). A stage is rejected whole, with
+# "incompleteExtraction", when one of its phases could not begin or lost its
+# envelopes; a phase that only reached the iteration limit does not reject it.
+# termination holds the rows of the rejected stage, or one row with the cause
+# that ended the decomposition.
+.decomposeMasked <- function(signal, schedule, phases, sifting) {
     Sample <- seq_along(signal) - 1
     Residue <- signal
     Modes <- list()
@@ -39,7 +42,7 @@
         }
         Masks <- Stage$amplitude * cos(outer(2 * pi * Stage$cyclesPerSample * Sample, phases, "+"))
         Extraction <- .averageFirstMode(Residue, perturbations = Masks, sifting = sifting)
-        if (!acceptIncomplete && any(Extraction$termination$stopReason != "iterationLimit")) {
+        if (any(Extraction$termination$stopReason != "iterationLimit")) {
             StopReason <- "incompleteExtraction"
             Termination <- data.frame(mode = length(Modes) + 1L, Extraction$termination)
             break
@@ -47,19 +50,18 @@
         Modes[[length(Modes) + 1L]] <- c(Extraction, cyclesPerSample = Stage$cyclesPerSample)
         Residue <- Residue - Extraction$mode
     }
-    OUT <- list(
+    if (is.null(Termination)) {
+        Termination <- data.frame(mode = length(Modes) + 1L, phase = NA_integer_, iterations = 0L,
+                                  stopReason = StopReason)
+    }
+    list(
         modes = matrix(as.double(unlist(lapply(Modes, `[[`, "mode"), use.names = FALSE)),
                        nrow = length(signal), ncol = length(Modes)),
         residue = Residue,
         iterations = vapply(Modes, `[[`, integer(1L), "iterations"),
         converged = vapply(Modes, `[[`, logical(1L), "converged"),
         stopReason = StopReason,
-        cyclesPerSample = vapply(Modes, `[[`, double(1L), "cyclesPerSample")
+        cyclesPerSample = vapply(Modes, `[[`, double(1L), "cyclesPerSample"),
+        termination = Termination
     )
-    if (!acceptIncomplete) {
-        OUT$termination <- if (!is.null(Termination)) Termination else
-            data.frame(mode = length(Modes) + 1L, phase = NA_integer_, iterations = 0L,
-                       stopReason = StopReason)
-    }
-    OUT
 }

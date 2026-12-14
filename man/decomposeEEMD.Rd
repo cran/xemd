@@ -4,7 +4,7 @@
 \title{Ensemble Empirical Mode Decomposition}
 \description{
 Decomposes noise-perturbed copies of a signal by scalar sifting and averages
-their completed modes by extraction order.
+their retained modes by extraction order.
 }
 \usage{
 decomposeEEMD(signal, noise, amplitudeRatio = 0.2, divisor, sifting)
@@ -30,10 +30,12 @@ divides it by the number \eqn{M_j} of realizations that have that mode.}
 Realization \eqn{m} is \eqn{x + w^{(m)}} with
 \eqn{w^{(m)} = \varepsilon \, \mathrm{sd}(x) \, z^{(m)}}{w^{(m)} = epsilon sd(x) z^{(m)}}; it is decomposed
 by scalar sifting with \code{sifting}, in the order of the columns of
-\code{noise}. Each realization stops before adding an extraction whose sifting lost
-its envelopes and keeps the input of that attempt in its residue. Accepted
-adaptive extractions, completed fixed sifting and extractions that reached
-the iteration limit are retained, the last ones flagged \code{FALSE}. Absent modes are extended with zeros, and
+\code{noise}. If the initial envelopes cannot be formed, the realization ends
+with the current residue. If the envelopes disappear after at least one
+subtraction, the current mode is retained and subtracted from the residue,
+as in Rilling's \code{emd.m}. A mode retained on loss of envelopes or at the
+iteration limit before convergence is flagged \code{FALSE}.
+Absent modes are extended with zeros, and
 mode \eqn{j} is
 \deqn{D_j = \frac{1}{M} \sum_{m=1}^{M} c_j^{(m)}}{D_j = (1/M) sum_m c_j^(m)}
 with \code{"realizations"}, or the same sum divided by \eqn{M_j} with
@@ -61,7 +63,8 @@ of \code{signal}.}
 the realizations that have the mode.}
 \item{converged}{Logical vector by mode: \code{TRUE} only when every
 realization that has the mode accepted it; \code{NA} for completed fixed
-sifting. Failed attempts are reported in \code{termination}.}
+sifting. A mode retained after losing its envelopes before convergence
+contributes \code{FALSE}.}
 \item{termination}{Data frame with one row per realization:
 \code{realization}, its column index in \code{noise}; \code{mode}, the next
 extraction index after the retained modes; \code{iterations}, subtractions

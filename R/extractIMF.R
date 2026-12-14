@@ -11,16 +11,17 @@
 # envelopes of h_j do not exist (converged FALSE); otherwise one subtraction.
 # Returns NULL when h_0 has at most one extremum or no envelopes. sifting is
 # validated by the public entry that receives it, not here.
-.extractIMF <- function(signal, sifting) {
+.extractIMF <- function(signal, sifting, findExtrema = .findExtrema, extrema = findExtrema(signal),
+                        interpolateSpline = .interpolateSpline, extendExtrema = .extendExtrema) {
     Rule <- sifting$stopRule
     Current <- signal
-    Extrema <- .findExtrema(Current)
-    if (nrow(Extrema$maxima) + nrow(Extrema$minima) <= 1L) return(NULL)
-    Envelopes <- .buildEnvelopes(Current, extrema = Extrema, boundary = sifting$boundary)
+    if (nrow(extrema$maxima) + nrow(extrema$minima) <= 1L) return(NULL)
+    Envelopes <- .buildEnvelopes(Current, extrema = extrema, boundary = sifting$boundary,
+                                interpolateSpline = interpolateSpline, extendExtrema = extendExtrema)
     if (is.null(Envelopes)) return(NULL)
     j <- 0L
     repeat {
-        Counts <- c(nrow(Extrema$maxima) + nrow(Extrema$minima), Extrema$crossings)
+        Counts <- c(nrow(extrema$maxima) + nrow(extrema$minima), extrema$crossings)
         Mean <- if (!is.null(Envelopes)) (Envelopes$upper + Envelopes$lower) / 2
         Accepted <- FALSE
         if (Rule == "SD" && j >= 1L) {
@@ -50,7 +51,8 @@
         Counts.previous <- Counts
         Current <- Current - Mean
         j <- j + 1L
-        Extrema <- .findExtrema(Current)
-        Envelopes <- .buildEnvelopes(Current, extrema = Extrema, boundary = sifting$boundary)
+        extrema <- findExtrema(Current)
+        Envelopes <- .buildEnvelopes(Current, extrema = extrema, boundary = sifting$boundary,
+                                    interpolateSpline = interpolateSpline, extendExtrema = extendExtrema)
     }
 }

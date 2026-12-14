@@ -30,7 +30,7 @@ A pair of adjacent modes with zero energy under \code{"homogeneous"} stops
 the function with an error of class \code{xemdZeroEnergy}.
 }
 \seealso{
-\code{\link{measureOrthogonality}}, \code{\link{decomposeMaskedEMD}}
+\code{\link{measureOrthogonality}}, \code{\link{decomposeMEMD}}
 }
 \examples{
 Time <- seq_len(1000) / 1000

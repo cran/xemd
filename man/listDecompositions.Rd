@@ -10,7 +10,7 @@ listDecompositions()
 }
 \details{
 The scalar decompositions are applied to each \code{OCID} of a group and
-the coupled ones (\code{\link{decomposeBEMD}}, \code{\link{decomposeMEMD}},
+the coupled ones (\code{\link{decomposeBEMD}}, \code{\link{decomposeMVEMD}},
 \code{\link{decomposeNAMEMD}} and \code{\link{decomposeMVMD}}) to the
 \code{OCID} of a group together. \code{\link{transformSST}}, the analysis
 operations, \code{\link{resiftModes}} and

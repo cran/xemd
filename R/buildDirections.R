@@ -2,43 +2,43 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Part of xemd: free software under the GNU Affero General Public License, version 3 or later, see <https://www.gnu.org/licenses/>.
 # Text and data mining reserved for any use not licensed under the AGPL-3: see <https://kanameishi.github.io/tdm-policy.html>.
-# Directions of the vector sifting (memd.model:110-136): the Hammersley points
-# i = 1, ..., D with the radical inverses rho_b(i) = sum_l a_l b^(-l-1) of the
-# digits of i (memd.model:122-132) in the bases of the first C - 1 primes, in
-# reverse order, and the coordinate i / D last, mapped by 2 p - 1 to b in the
-# cube [-1, 1]^C. Each point becomes a unit vector through the angles of
-# get.projections of emdr 1.2.3 (Pierre Masselot, revision
-# a802208b98e506071bb4f3c7eea4d2e5ad0a16f7, GPL-3; memd.implementation:15-36),
-# evaluated on that point alone: theta_j = atan2(|b_1..b_{C-j}|, b_{C+1-j}) and
-# v = (cos theta_1, sin theta_1 cos theta_2, ..., sin theta_1 ... sin theta_{C-1}).
-# Those D vectors cover a hemisphere; rows D + 1, ..., 2D are their antipodes in
-# the same order, so that the maxima of the projections on rows d and d + D are
-# the maxima and the minima of one projection.
+# Direction vectors from the sequence and transforms in memd.m
+# (set_value, hamm and stop_emd). Return each axis followed, in the second
+# half of the matrix, by its antipode as required by xemd's envelope pairs.
 .buildDirections <- function(directionCount, channelCount) {
-    Primes <- integer()
-    k <- 2L
-    while (length(Primes) < channelCount - 1L) {
-        if (all(k %% Primes != 0L)) Primes <- c(Primes, k)
-        k <- k + 1L
-    }
     IDX <- seq_len(directionCount)
-    Points <- matrix(vapply(rev(Primes), function(base) {
-        OUT <- numeric(directionCount)
-        i <- IDX
+    Linear <- (IDX + 0.5) / directionCount
+    radicalInverse <- function(base) {
+        Quotient <- IDX
         Scale <- 1 / base
-        while (any(i > 0L)) {
-            OUT <- OUT + i %% base * Scale
-            i <- i %/% base
+        OUT <- numeric(directionCount)
+        while (any(Quotient > 0L)) {
+            OUT <- OUT + (Quotient %% base) * Scale
+            Quotient <- Quotient %/% base
             Scale <- Scale / base
         }
         OUT
-    }, numeric(directionCount)), nrow = directionCount)
-    Points <- 2 * cbind(Points, IDX / directionCount) - 1
-    Directions <- t(apply(Points, 1L, function(b) {
-        C <- length(b)
-        Theta <- atan2(sqrt(cumsum(b[-C]^2))[(C - 1L):1L], b[C:2L])
-        Sine <- cumprod(sin(Theta))
-        c(cos(Theta) * c(1, Sine[-(C - 1L)]), Sine[C - 1L])
-    }))
-    rbind(Directions, -Directions)
+    }
+    if (channelCount == 3L) {
+        Height <- pmax(-1, pmin(1, 2 * Linear - 1))
+        Azimuth <- radicalInverse(2L) * 2 * pi
+        Radius <- sqrt(1 - Height^2)
+        Directions <- cbind(Radius * cos(Azimuth), Radius * sin(Azimuth), Height)
+    } else {
+        # Extend the same prime sequence for channel counts supported by xemd.
+        Primes <- integer()
+        k <- 2L
+        while (length(Primes) < channelCount - 1L) {
+            if (all(k %% Primes != 0L)) Primes <- c(Primes, k)
+            k <- k + 1L
+        }
+        Points <- vapply(Primes, radicalInverse, numeric(directionCount))
+        Points <- cbind(Linear, matrix(Points, nrow = directionCount))
+        Directions <- t(apply(2 * Points - 1, 1L, function(b) {
+            Angles <- atan2(sqrt(rev(cumsum(rev(b[-1L])^2))), b[-channelCount])
+            Products <- c(1, cumprod(sin(Angles)))
+            c(Products[-channelCount] * cos(Angles), Products[channelCount])
+        }))
+    }
+    unname(rbind(Directions, -Directions))
 }

@@ -1,3 +1,76 @@
+## xemd 0.2.0
+
+- CEEMDAN uses the supplied noise at the first stage and the common residue
+  when a later extraction with an available noise mode fails. ICEEMDAN uses
+  the final noise residue after the noise modes. Both methods use the
+  libeemd extrema detector and the SLATEC envelope spline.
+
+- `decomposeMVEMD()` and `decomposeNAMEMD()` use the directions and double
+  threshold of `memd.m`. The default paired rule screens each axis relative
+  to its initial projection range. Both methods use the libeemd extrema
+  detector and the SLATEC envelope spline. On the 6100 triaxial acceleration
+  samples of F125 A, two paired runs per method reduced mean elapsed time
+  from 42.394 to 32.020 s for MVEMD and from 45.941 to 36.415 s for NA-MEMD
+  compared with the previous detector and DGTSV/Boost spline.
+
+- `decomposeTVFEMD()` now uses the pytvfemd mode limit by default,
+  applies its interval-based stopping rule and evaluates the periodic spline
+  with vectorized Horner, LAPACK DGELSD and SuperLU. It locates extrema with
+  the libeemd detector.
+
+- `decomposeIF()` with `boundary = "periodic"` returns the current residue
+  with `stopReason = "filterLongerThanSignal"` when the filter would be longer
+  than the signal. `decomposeLMD()` smooths the local levels with a triangular
+  moving average that divides by the retained weights at the ends of the
+  signal and rounds each pass to seven decimal places; smoothing stops when
+  all adjacent values differ or after `maxSmoothPasses` passes. Where the
+  smoothed magnitude is not positive, the normalization divides by
+  `1 - 1e-4`, as LMD 1.2.1 does, and no longer stops with the condition
+  `xemdZeroEnvelope`. Both methods locate extrema with the libeemd detector.
+  LMD uses both ends of a plateau extremum as nodes and includes the signal
+  endpoints only when all interior extrema are isolated. As in LMD 1.2.1,
+  a nonmonotone residue with exactly three nodes becomes the last product
+  with zero normalizations when the product limit permits another extraction.
+  When the number of products reaches `maxModes`, `decomposeLMD()` now
+  reports `stopReason = "modeLimit"` before examining the residue.
+
+- `decomposeEEMD()` and `decomposeCEEMD()` retain the current mode when its
+  envelopes disappear after at least one sifting subtraction, matching Rilling's
+  `emd.m`. Both methods use the libeemd extrema detector and the SLATEC
+  envelope spline.
+- `decomposeEMD()` uses the libeemd extrema detector and the SLATEC envelope
+  spline.
+- `decomposeBEMD()` with `envelope = "trajectory"` uses the libeemd extrema
+  detector and the SLATEC envelope spline. The projection envelope keeps its
+  detector and spline.
+- `decomposeEWT()` places the boundaries of the midpoint rule as ewtpy does,
+  which changes them, and computes each band with one inverse transform.
+  It now numbers modes from the highest frequency band to the lowest,
+  reversing the order used in 0.1.7.
+- `decomposeVMD()` follows the authors' `VMD.m`: it iterates on the bins from
+  zero frequency to the last positive one, stops on their absolute change
+  between sweeps and mirrors the Nyquist bin as they do. `tolerance` is no
+  longer a relative change, and the results change.
+- `decomposeMVMD()` follows the authors' `MVMD.m` in the same three points,
+  with the change summed over modes and channels. `tolerance` is no longer a
+  relative change, and the results change.
+- `decomposeSVMD()` extracts each mode as the authors' `svmd.m` does: on the
+  bins from zero frequency to the last positive one, with their sequence of
+  penalties between `alpha` and `maxAlpha` in place of the doubling, their
+  update and change test, and the center and penalty they store with each
+  mode for the later ones. The results change.
+- `decomposeIteratedMaskedEMD()` was renamed to `decomposeIMEMD()`. Use
+  `decomposeIMEMD` as the method name in `decomposeTSL()` and CLI configurations.
+- `decomposeIMEMD()` now continues with the available modes when a pass
+  yields fewer modes than masks. Mask amplitudes use the preceding IMF
+  after the first extraction. Frequency updates use the normalized Hilbert
+  phase, and `maskIterations` counts updates through the selected pass. It
+  locates extrema with the libeemd detector.
+- For multivariate EMD, change existing calls and method names from
+  `decomposeMEMD` to `decomposeMVEMD`. For masked EMD, change
+  `decomposeMaskedEMD` to `decomposeMEMD` and supply the required `masking`
+  argument. These names apply to R, `decomposeTSL()` and CLI configurations.
+
 ## xemd 0.1.7
 
 - `LICENSE.note` is retired, and every source file carries its SPDX header.

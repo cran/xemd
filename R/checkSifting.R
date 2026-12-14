@@ -82,3 +82,13 @@
     }
     sifting
 }
+
+# Complete configuration for scalar sifting: "consecutive" belongs to the
+# vector sifting and is rejected.
+.checkScalarSifting <- function(sifting) {
+    sifting <- .checkSifting(sifting)
+    if (sifting$stopRule == "consecutive") {
+        stop("sifting$stopRule must be SD, Snumber, doubleThreshold or fixed for scalar sifting")
+    }
+    sifting
+}

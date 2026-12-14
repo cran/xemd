@@ -9,21 +9,66 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2022-  Stefano Bianchi, Alessandro Longo
 
-# One TVF-EMD component by sifting (tvf.model:339-347): h_0 is signal and, while
-# the stopping rule fails, h_{s+1} = h_s - m_s (eq-tvf-sifting), m_s the
-# periodic B-spline approximation of order splineOrder of h_s on the knots of
-# its realigned cutoff. Every iteration extends h_s by symmetric reflection of
-# round(N / 2) samples per side and restores the record afterwards
-# (pytvfemd.py:75, :81-83, :162-163). The stopping rule is the aggregation of
-# pytvfemd.py:111-126 in place of the local statement of tvf.model:337: with
-# theta of .measureBandwidth on the samples round(0.05 N), ..., round(0.95 N)
-# of the record, h_s is accepted when the mean of theta is below
-# bandwidthThreshold (1 + (s + 1) / 4), from s = 1 in the first component and
-# from s = 0 in the later ones, or when the samples with theta above
-# bandwidthThreshold are fewer than 0.2 N; both run over the samples where
-# theta is defined. converged is TRUE when the rule accepts and FALSE when
-# maxSift subtractions are done without it or when the cutoff or the knots of
-# h_s cannot be built; h_s is then the component. iterations counts them.
+# rowsum handles intervals shorter than eight. For the rest preserve NumPy's
+# groups of eight and its 128-value block limit: rounding can change theta > 0.1.
+.tvfIntervalSum <- function(x) {
+    n <- length(x)
+    if (n > 128L) {
+        k <- 8L * (n %/% 16L)
+        return(.tvfIntervalSum(x[seq_len(k)]) + .tvfIntervalSum(x[(k + 1L):n]))
+    }
+    Lane <- seq_len(8L)
+    Partial <- x[Lane]
+    j <- 8L
+    while (j + 8L <= n) {
+        Partial <- Partial + x[j + Lane]
+        j <- j + 8L
+    }
+    Pairs <- Partial[c(1L, 3L, 5L, 7L)] + Partial[c(2L, 4L, 6L, 8L)]
+    s <- (Pairs[1L] + Pairs[2L]) + (Pairs[3L] + Pairs[4L])
+    if (j < n) for (i in (j + 1L):n) s <- s + x[i]
+    s
+}
+
+# Each endpoint belongs to both means; the interval on the right writes it last.
+.tvfIntervalMeans <- function(values, nodes) {
+    if (length(nodes) < 2L) return(values)
+    Sizes <- as.integer(diff(nodes)) + 1L
+    Sums <- numeric(length(Sizes))
+    Short <- which(Sizes < 8L)
+    if (length(Short)) {
+        Counts <- Sizes[Short]
+        IDX <- rep.int(nodes[Short], Counts) + sequence(Counts) - 1L
+        Group <- rep.int(seq_along(Short), Counts)
+        Sums[Short] <- base::rowsum(values[IDX], Group, reorder = FALSE)[, 1L]
+    }
+    # From eight values onwards NumPy uses pairwise summation.
+    for (i in which(Sizes >= 8L)) {
+        Sums[i] <- .tvfIntervalSum(values[nodes[i]:nodes[i + 1L]])
+    }
+    Repeats <- Sizes - 1L
+    Repeats[length(Repeats)] <- Sizes[length(Sizes)]
+    values[nodes[1L]:nodes[length(nodes)]] <- rep.int(Sums / Sizes, Repeats)
+    values
+}
+
+.tvfLowAmplitude <- function(signal, amplitude, maxima) {
+    Amplitude <- .tvfIntervalMeans(values = amplitude, nodes = maxima)
+    Peak <- max(abs(signal))
+    if (Peak == 0) return(rep(FALSE, length(signal)))
+    abs(Amplitude) / Peak < 0.05
+}
+
+.tvfStoppingBandwidth <- function(signal, amplitude, bandwidth) {
+    Extrema <- .findExtremaEemd(signal)
+    # __extr rounds plateau centres on zero-based indices (ties to even).
+    Maxima <- 1L + round(Extrema$maxima[, "position"] - 1L)
+    Minima <- 1L + round(Extrema$minima[, "position"] - 1L)
+    bandwidth[which(.tvfLowAmplitude(signal = signal, amplitude = amplitude, maxima = Maxima))] <- 0
+    Nodes <- sort(c(Minima, Maxima))
+    .tvfIntervalMeans(values = bandwidth, nodes = Nodes[seq_along(Nodes) %% 2L == 1L])
+}
+
 .extractTVFMode <- function(signal, bandwidthThreshold, splineOrder, intermittencyThreshold,
                             maxSift, first) {
     n <- length(signal)
@@ -32,19 +77,23 @@
     Window <- round(0.05 * n):round(0.95 * n)
     Mode <- signal
     for (s in 0:maxSift) {
-        Extended <- c(rev(Mode[seq_len(Padding) + 1L]), Mode, Mode[n - seq_len(Padding)])
+        Extended <- .tvfReflect(Mode, padding = Padding)
         Estimate <- .estimateCutoff(Extended)
         if (is.null(Estimate)) return(list(mode = Mode, iterations = s, converged = FALSE))
-        Bandwidth <- .measureBandwidth(Estimate)[Record][Window]
+        Width <- .tvfStoppingBandwidth(signal = Extended, amplitude = Estimate$analyticAmplitude,
+                                       bandwidth = .measureBandwidth(Estimate))
+        Bandwidth <- Width[Record][Window]
         if (((s >= 1L || !first) &&
              isTRUE(mean(Bandwidth, na.rm = TRUE) < bandwidthThreshold * (1 + (s + 1) / 4))) ||
             sum(Bandwidth > bandwidthThreshold, na.rm = TRUE) / n < 0.2) {
             return(list(mode = Mode, iterations = s, converged = TRUE))
         }
         if (s == maxSift) return(list(mode = Mode, iterations = s, converged = FALSE))
-        Cutoff <- .realignCutoff(Estimate$cutoff, Extended, threshold = intermittencyThreshold)
+        Cutoff <- .tvfPrepareCutoff(Estimate, bandwidth = Width, threshold = bandwidthThreshold)
+        Cutoff <- .tvfRealignCutoff(Cutoff, signal = Extended, record = Record,
+                                    padding = Padding, threshold = intermittencyThreshold)
         if (is.null(Cutoff)) return(list(mode = Mode, iterations = s, converged = FALSE))
-        Knots <- .placeKnots(Cutoff)
+        Knots <- .placeKnots(2 * pi * Cutoff)
         if (length(Knots) < 3L) return(list(mode = Mode, iterations = s, converged = FALSE))
         Mode <- Mode - .approximateSpline(Extended, knots = Knots, order = splineOrder)[Record]
     }

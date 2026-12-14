@@ -7,6 +7,7 @@
 # lmd.model:290-297): a ratio of norms, not of squared norms. By Parseval it
 # takes the same value on two real states or on their full discrete spectra.
 # A null previous state leaves it undefined (NaN).
+# Frobenius norm of a one-column matrix, evaluated by R's LAPACK interface.
 .measureRelativeChange <- function(previous, current) {
-    sqrt(sum(Mod(current - previous)^2)) / sqrt(sum(Mod(previous)^2))
+    norm(as.matrix(current - previous), type = "F") / norm(as.matrix(previous), type = "F")
 }

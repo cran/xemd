@@ -26,9 +26,12 @@ perturbation is \eqn{a z^{(m)}} with \eqn{a = \varepsilon \, \mathrm{sd}(x)}{a =
 }
 \details{
 For each column, the inputs \eqn{x + a z^{(m)}} and \eqn{x - a z^{(m)}} are
-decomposed by scalar sifting, the positive input first. Each stops before
-adding an extraction whose sifting lost its envelopes and keeps its input
-in the residue. Accepted adaptive extractions, completed fixed sifting and
+decomposed by scalar sifting, the positive input first. When the initial
+envelopes cannot be formed, the branch leaves its input in the residue.
+If the envelopes disappear after at least one subtraction, the branch
+retains the current mode with \code{converged = FALSE}, subtracts it
+from the residue and continues extraction. Accepted adaptive extractions,
+completed fixed sifting and
 extractions that reached the iteration limit are retained.
 The \eqn{2M} decompositions are extended with zero modes to the
 largest number of modes and averaged by extraction order,

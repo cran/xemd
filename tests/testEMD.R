@@ -61,8 +61,7 @@ stopifnot(identical(names(OUT), c("modes", "residue", "iterations", "converged",
 stopifnot(identical(names(OUT$termination), c("realization", "sign", "mode", "iterations", "stopReason")),
           nrow(OUT$termination) == 2L * ncol(Noise))
 
-# decomposeCEEMDAN and decomposeICEEMDAN: a common residue by stage, the mode
-# limit, and the zero-energy realization signalled with its own class.
+# Both adaptive ensembles reconstruct the signal and honor the mode limit.
 Limit <- list(stopRule = "doubleThreshold", maxModes = 3)
 for (decompose in list(function(...) decomposeCEEMDAN(...),
                        function(...) decomposeICEEMDAN(..., normalizeNoise = TRUE))) {
@@ -76,13 +75,22 @@ for (decompose in list(function(...) decomposeCEEMDAN(...),
     Limited <- decompose(Signal, noise = Noise, amplitudeRatio = 0.2, sifting = Limit)
     stopifnot(ncol(Limited$modes) <= 3L, isClose(rowSums(Limited$modes) + Limited$residue, Signal))
 }
-# A realization of zero deviation leaves the first scale of CEEMDAN undefined
-# and is signalled with its own class; ICEEMDAN, which scales the noise modes,
-# gives that realization a null perturbation and keeps it in the divisor.
+# CEEMDAN uses each raw noise column at stage one, including a silent one.
 Silent <- Noise
 Silent[, 1L] <- 0
-stopifnot(inherits(tryCatch(decomposeCEEMDAN(Signal, noise = Silent, sifting = Sifting),
-                            xemdZeroEnergy = identity), "xemdZeroEnergy"))
+First <- list(stopRule = "doubleThreshold", maxModes = 1)
+Scale <- 0.2 * stats::sd(Signal)
+Expected <- rowMeans(vapply(seq_len(ncol(Silent)), function(m) {
+    decomposeEMD(Signal + Scale * Silent[, m], sifting = First)$modes[, 1L]
+}, numeric(length(Signal))))
+OUT <- decomposeCEEMDAN(Signal, noise = Silent, sifting = First)
+stopifnot(isClose(OUT$modes[, 1L], Expected))
+
+# A monotone noise column supplies only its residue to ICEEMDAN.
+Perturbation <- Scale * Time / stats::sd(Time)
+Expected <- decomposeEMD(Signal + Perturbation, sifting = First)$modes[, 1L] - Perturbation
+OUT <- decomposeICEEMDAN(Signal, noise = matrix(Time), normalizeNoise = TRUE, sifting = First)
+stopifnot(isClose(OUT$modes[, 1L], Expected))
 OUT <- decomposeICEEMDAN(Signal, noise = Silent, normalizeNoise = TRUE, sifting = Sifting)
 stopifnot(isClose(rowSums(OUT$modes) + OUT$residue, Signal),
           rejects(decomposeICEEMDAN(Signal, noise = Noise, normalizeNoise = NA, sifting = Sifting)))

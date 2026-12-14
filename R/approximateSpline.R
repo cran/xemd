@@ -9,24 +9,50 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2022-  Stefano Bianchi, Alessandro Longo
 
-# Least-squares B-spline approximation of order n (degree n - 1) with the
-# given increasing knots k_0 < ... < k_m (eq-tvf-spline, eq-tvf-ajuste-spline,
-# tvf.model:135-148), in the periodic spline space of period p = k_m - k_0 of
-# pytvfemd 0.3.14 (pytvfemd.py:476-631): the knots continue on each side with
-# n - 1 knots whose spacings repeat periodically those of the other end, the
-# coefficients of the basis functions that differ by m are equal, and every
-# sample position t enters as ((t - k_0) mod p) + k_0. The sum over the samples
-# is then the sum of eq-tvf-ajuste-spline over one period of the periodic
-# extension of signal, and the approximation is evaluated at the same folded
-# positions. Solved by QR; returns the fitted values at the samples.
-.approximateSpline <- function(signal, knots, order) {
+# Polynomial basis, branch selection and final evaluation follow pytvfemd 0.3.14.
+.tvfBasis <- function(signal, knots, order) {
     Pieces <- length(knots) - 1L
-    Spacing <- diff(knots)
-    Cycle <- (seq_len(order - 1L) - 1L) %% Pieces + 1L
-    Augmented <- c(rev(knots[1L] - cumsum(rev(Spacing)[Cycle])), knots,
-                   knots[Pieces + 1L] + cumsum(Spacing[Cycle]))
-    Position <- (seq_along(signal) - knots[1L]) %% (knots[Pieces + 1L] - knots[1L]) + knots[1L]
-    Design <- splines::splineDesign(Augmented, Position, ord = order)
-    Basis <- t(rowsum(t(Design), (seq_len(ncol(Design)) - 1L) %% Pieces))
-    as.vector(qr.fitted(qr(Basis), signal))
+    Position <- seq_along(signal)
+    if (Position[1L] < knots[1L] - 0.01 * (knots[2L] - knots[1L]) ||
+        utils::tail(Position, 1L) > utils::tail(knots, 1L) + 0.01 * diff(utils::tail(knots, 2L))) {
+        Position <- (Position - knots[1L]) %% (knots[Pieces + 1L] - knots[1L]) + knots[1L]
+        IDX <- order(Position, method = "radix")
+        Position <- Position[IDX]
+        signal <- signal[IDX]
+    }
+    Polynomials <- tvfPolynomials(breaks = knots, order = order)
+    Interval <- findInterval(Position, knots, all.inside = TRUE)
+    Values <- tvfHorner(Polynomials, interval = Interval, offset = Position - knots[Interval], dimension = order)
+    Rows <- (rep(Interval - 1L, each = order) + seq.int(0L, order - 1L)) %% Pieces + 1L
+    Transposed <- Matrix::sparseMatrix(i = Rows, j = rep(seq_along(Position), each = order),
+                                       x = as.vector(Values), dims = c(Pieces, length(signal)))
+    list(polynomials = Polynomials, transposed = Matrix::drop0(Transposed), signal = signal)
+}
+
+.tvfCoefficients <- function(transposed, signal, order) {
+    if (nrow(transposed) < 20 * order / log(1.7 * order)) {
+        return(tvfDenseSolve(as.matrix(Matrix::t(transposed)), signal))
+    }
+    System <- tvfNormalSystem(basis = transposed, transpose = Matrix::t(transposed), signal = signal)
+    tvfSuperLU(System)
+}
+
+.approximateSpline <- function(signal, knots, order) {
+    Basis <- .tvfBasis(signal, knots = knots, order = order)
+    Weights <- .tvfCoefficients(Basis$transposed, signal = Basis$signal, order = order)
+    Polynomial <- tvfCombine(Basis$polynomials, weights = Weights)
+    Position <- seq_along(signal)
+    Interval <- findInterval(Position, knots, all.inside = TRUE)
+    as.vector(tvfHorner(Polynomial, interval = Interval, offset = Position - knots[Interval], dimension = 1L))
+}
+
+# One local polynomial per row, in descending powers of the interval offset.
+tvfHorner <- function(polynomials, interval, offset, dimension) {
+    IDX <- rep((interval - 1L) * dimension, each = dimension) + seq_len(dimension)
+    Offset <- rep(offset, each = dimension)
+    OUT <- polynomials[IDX, 1L]
+    for (j in seq_len(ncol(polynomials) - 1L)) {
+        OUT <- OUT * Offset + polynomials[IDX, j + 1L]
+    }
+    matrix(OUT, nrow = dimension)
 }

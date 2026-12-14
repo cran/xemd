@@ -34,13 +34,13 @@ stopifnot(identical(decomposeBEMD(Signal, envelope = "projection", sifting = Sif
           rejects(decomposeBEMD(Signal, envelope = "complex", sifting = Sifting)),
           rejects(decomposeBEMD(Signal[, 1L], envelope = "projection", sifting = Sifting)))
 
-OUT <- decomposeMEMD(Signal, directionCount = 32, sifting = Sifting)
+OUT <- decomposeMVEMD(Signal, directionCount = 32, sifting = Sifting)
 checkVector(OUT, Signal, fields = Fields)
-Three <- decomposeMEMD(cbind(Signal, Signal[, 1L] * Signal[, 2L]), directionCount = 32,
+Three <- decomposeMVEMD(cbind(Signal, Signal[, 1L] * Signal[, 2L]), directionCount = 32,
                        sifting = Sifting)
 checkVector(Three, cbind(Signal, Signal[, 1L] * Signal[, 2L]), fields = Fields)
-stopifnot(rejects(decomposeMEMD(Signal[, 1L], sifting = Sifting)),
-          rejects(decomposeMEMD(Signal, directionCount = 0, sifting = Sifting)))
+stopifnot(rejects(decomposeMVEMD(Signal[, 1L], sifting = Sifting)),
+          rejects(decomposeMVEMD(Signal, directionCount = 0, sifting = Sifting)))
 
 set.seed(628)
 Noise <- 0.02 * sqrt(mean(apply(Signal, 2, stats::sd)^2)) * matrix(stats::rnorm(256 * 2), nrow = 256)

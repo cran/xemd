@@ -30,8 +30,10 @@ ceemdan.m.}
 same list decomposes the noise realizations.}
 }
 \details{
-Each column of \code{noise} is decomposed once with \code{sifting},
-\eqn{\eta_k^{(m)} = E_k(w^{(m)})}. From \eqn{r_0 = x}, before stage \eqn{k}
+Each column of \code{noise} is decomposed once with \code{sifting}.
+Its extracted modes are followed by its nonzero final residue. Let
+\eqn{\eta_k^{(m)}} denote the component at position \eqn{k}.
+From \eqn{r_0 = x}, before stage \eqn{k}
 the common residue \eqn{r_{k-1}} ends the decomposition, in this order, with
 \code{"terminalResidue"} when it has at most one extremum, with
 \code{"modeLimit"} when \eqn{k - 1} equals \code{sifting$maxModes} and with

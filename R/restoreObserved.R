@@ -5,7 +5,9 @@
 # Inverse of .transformReflection for each column: inverse DFT divided by T
 # (eq-marco-idft) at the observed positions of the extension
 # (vmd.model.es.qmd:269). The spectra are Hermitian, so the discarded
-# imaginary part is rounding.
+# imaginary part is rounding; the exception is the Nyquist bin of
+# decomposeMVMD and decomposeSVMD, the conjugate of the last positive bin as
+# in MVMD.m, VMD.m and svmd.m, of which only the real part reaches the modes.
 .restoreObserved <- function(spectrum, observed) {
     Re(stats::mvfft(spectrum, inverse = TRUE)[observed, , drop = FALSE]) /
         nrow(spectrum)

@@ -11,15 +11,12 @@
 # samples in the units of the quantity; positions are sample indices. The
 # decomposition runs on the bare samples, so no attribute of signal (names,
 # tsp, class) reaches the outputs. sifting is completed and validated by
-# .checkSifting; "consecutive" belongs to the vector sifting and is rejected.
+# .checkScalarSifting, which rejects "consecutive".
 decomposeEMD <- function(signal, sifting) {
     if (!is.numeric(signal) || !is.null(dim(signal)) || !all(is.finite(signal))) {
         stop("signal must be a numeric vector of finite real values without dim")
     }
     signal <- as.vector(signal)
-    sifting <- .checkSifting(sifting)
-    if (sifting$stopRule == "consecutive") {
-        stop("sifting$stopRule must be SD, Snumber, doubleThreshold or fixed for scalar sifting")
-    }
-    .decomposeScalar(signal, sifting = sifting, acceptIncomplete = TRUE)
+    sifting <- .checkScalarSifting(sifting)
+    .decomposeScalar(signal, sifting = sifting, includeTermination = FALSE)
 }

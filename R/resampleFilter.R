@@ -46,8 +46,10 @@
         return(vapply(seq_len(Size), function(i) {
             s <- (i - 1) * n / Size + 1
             e <- i * n / Size
-            Inner <- if (ceiling(s) <= floor(e)) sum(filter[ceiling(s):floor(e)]) else 0
-            Inner + (ceiling(s) - s) * filter[ceiling(s)] + (e - floor(e)) * filter[floor(e)]
+            a <- ceiling(s)
+            b <- floor(e)
+            Inner <- if (a <= b) sum(filter[a:b]) else 0
+            Inner + (a - s) * filter[a] + (e - b) * filter[b]
         }, numeric(1L)))
     }
     Half <- stats::approx(x = 0:m, y = filter[(m + 1L):n], xout = seq(0, m, length.out = halfWidth + 1L))$y

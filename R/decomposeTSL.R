@@ -21,7 +21,7 @@
 # OCID and ID: signal, the decomposed series on the output grid (t, s); modes
 # (mode, t, s); residue, fitResidual and meanNoise (t, s); diagnostics (mode,
 # iterations, converged); termination (the native termination table, or
-# stopReason with innerStopReason in itEMD); centers and maskFrequencies
+# stopReason with innerStopReason in IMEMD); centers and maskFrequencies
 # (mode, frequency in Hz); boundaries
 # (boundary, frequency in Hz); each when the outputs of the method carry it.
 # Rows follow by, OCID, ID, mode or boundary and t, the order of the tables
@@ -54,7 +54,7 @@ decomposeTSL <- function(TSL, method, control, by) {
                                      "frequency", "boundary",
                                      switch(method, decomposeEEMD = "realization",
                                             decomposeCEEMD = c("realization", "sign"),
-                                            decomposeMaskedEMD = "phase", decomposeBEMD = "direction")))
+                                            decomposeMEMD = "phase", decomposeBEMD = "direction")))
     if (length(COLS)) stop("metadata take the names of output columns: ", paste(COLS, collapse = ", "))
     Formals <- names(formals(method))
     Accepted <- c(setdiff(Formals, c("signal", "samplingInterval", "noise", "noiseChannels")),
@@ -70,7 +70,7 @@ decomposeTSL <- function(TSL, method, control, by) {
         !(is.numeric(Ratio) && length(Ratio) == 1L && is.finite(Ratio) && Ratio >= 0)) {
         stop("control$noiseRatio must be a finite number not below zero")
     }
-    if (method == "decomposeMaskedEMD" && is.list(control[["masking"]]) &&
+    if (method == "decomposeMEMD" && is.list(control[["masking"]]) &&
         identical(control[["masking"]][["rule"]], "pair")) {
         stop("masking$rule pair has its amplitude in the units of the signal, which AT, VT and DT do not share")
     }

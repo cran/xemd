@@ -18,6 +18,9 @@ stopifnot(identical(names(OUT), c("modes", "boundaries")), identical(dim(OUT$mod
           length(OUT$boundaries) == 2L, all(diff(OUT$boundaries) > 0),
           all(OUT$boundaries < 1 / (2 * SamplingInterval)),
           isClose(rowSums(OUT$modes), Signal))
+# The 288 Hz tone is strongest in the first mode and the 2 Hz tone in the last.
+stopifnot(which.max(abs(crossprod(OUT$modes, cos(2 * pi * 288 * Time)))) == 1L,
+          which.max(abs(crossprod(OUT$modes, cos(2 * pi * 2 * Time)))) == 3L)
 Automatic <- decomposeEWT(Signal, samplingInterval = SamplingInterval, bandCount = NULL,
                           detection = list(detector = "locmax", regularization = "none",
                                            thresholdRatio = 0.3))
@@ -34,6 +37,29 @@ stopifnot(identical(names(OUT), Fields), nrow(OUT$modes) == 500L, ncol(OUT$modes
           isClose(rowSums(OUT$modes) + OUT$residue, Signal),
           rejects(decomposeLMD(Signal, maxIterations = 0, envelopeTolerance = 0.01,
                                changeTolerance = 0.01, maxSmoothPasses = 12)))
+
+# decomposeLMD: a signal whose smoothed magnitude rounds to zero returns as
+# one product function, as lmd() of LMD 1.2.1 returns it.
+Small <- 1e-9 * Signal
+OUT <- decomposeLMD(Small, maxIterations = 50, envelopeTolerance = 0.01, changeTolerance = 0.01,
+                    maxSmoothPasses = 12)
+stopifnot(identical(dim(OUT$modes), c(500L, 1L)), identical(OUT$modes[, 1L], Small),
+          all(OUT$residue == 0))
+
+# LMD 1.2.1 counts both ends of the flat maximum and the isolated minimum
+# as three nodes, so the signal itself is the only product.
+Plateau <- c(0, 1, 1, -1, 0)
+OUT <- decomposeLMD(Plateau, maxIterations = 50, envelopeTolerance = 0.01,
+                    changeTolerance = 0.01, maxSmoothPasses = 12)
+stopifnot(identical(OUT$modes, matrix(Plateau)), isTRUE(all.equal(OUT$residue, numeric(5L))))
+
+# The first three samples contain one isolated minimum: three LMD nodes.
+Turn <- Signal[1:3]
+OUT <- decomposeLMD(Turn, maxIterations = 50, envelopeTolerance = 0.01,
+                    changeTolerance = 0.01, maxSmoothPasses = 12)
+stopifnot(identical(OUT$modes, matrix(Turn)), identical(OUT$residue, numeric(3L)),
+          identical(OUT$iterations, 0L), identical(OUT$converged, FALSE),
+          identical(OUT$stopReason, "terminalResidue"))
 
 # decomposeIF: the components of a given filter under two boundary rules.
 Filter <- c(6.6306270449357867e-06, 0.00053827687799438354, 0.0082858777882808092,

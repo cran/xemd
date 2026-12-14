@@ -43,12 +43,14 @@ must give \code{detector = "locmax"}, \code{regularization = "none"},
 \code{logarithm = FALSE} and \code{thresholdRatio}.}
 }
 \details{
-The maxima of the one-sided magnitude of the discrete Fourier transform are
+The maxima of the one-sided magnitude of the discrete Fourier transform,
+of \eqn{n = \lceil N/2 \rceil}{n = ceiling(N/2)} cells, are
 ranked, and the \code{bandCount - 1} largest are retained, or all of them
 when fewer exist, so the number of bands adapts to the spectrum. With
-\eqn{b_0 = 0} and \eqn{b_1 < \cdots < b_{K-1}}{b_1 < ... < b_{K-1}} the bins of the retained
-maxima, the boundaries are the midpoints
-\eqn{\Omega_j = \pi (b_{j-1} + b_j) / N} rad per sample, and the last band
+\eqn{q_0 = 1} and \eqn{q_1 < \cdots < q_{K-1}}{q_1 < ... < q_{K-1}} the positions of the retained
+maxima, counted from one, the boundaries are the midpoints of consecutive
+positions scaled as in ewtpy,
+\eqn{\Omega_j = \pi (q_{j-1} + q_j) / (2n)} rad per sample, and the highest band
 closes at \eqn{\pi}. The record is extended by mirroring
 \eqn{\lceil N/2 \rceil - 1}{ceiling(N/2) - 1} samples before it and \eqn{\lceil N/2 \rceil}{ceiling(N/2)}
 after it. On that extension the bank holds an approximation filter and
@@ -86,8 +88,12 @@ follow; one band returns the signal.
 }
 \value{
 A list with
-\item{modes}{Double matrix, samples by bands.}
-\item{boundaries}{Numeric vector of the \eqn{K - 1} boundaries in Hz.}
+\item{modes}{Double matrix with samples in rows and \eqn{K} bands in columns,
+from highest to lowest frequency. Mode 1 is the highest band and mode
+\eqn{K} is the low-frequency approximation.}
+\item{boundaries}{Numeric vector of the \eqn{K - 1} boundaries in increasing
+order in Hz. With \code{edges <- c(0, boundaries, 1 / (2 * samplingInterval))},
+mode \code{j} lies between \code{edges[K - j + 1]} and \code{edges[K - j + 2]}.}
 }
 \section{Conditions}{
 Equal magnitudes at the last retained maximum and the first discarded one

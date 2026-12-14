@@ -13,7 +13,9 @@
 # by successive extraction: r_0 is the signal; before extraction k the
 # decomposition ends with "terminalResidue" when r_{k-1} has fewer than four
 # extrema, maxima plus minima (pytvfemd.py:69), and with "modeLimit" when k - 1
-# equals maxModes, Inf by default; otherwise c_k is the component of r_{k-1}
+# equals maxModes. By default pytvfemd.py:49-51 allocates floor(log2(n)) + 1
+# columns and :64-67 reserves the last one for the residue. xemd returns
+# that residue separately. Otherwise c_k is the component of r_{k-1}
 # (.extractTVFMode) and r_k = r_{k-1} - c_k. The components satisfy the local
 # narrow-band criterion of TVF-EMD, not the two conditions of an IMF
 # (tvf.model:131). Positions are sample indices: bandwidthThreshold xi and
@@ -21,7 +23,7 @@
 # sample. The decomposition runs on the bare samples, so
 # no attribute of signal (names, tsp, class) reaches the outputs.
 decomposeTVFEMD <- function(signal, bandwidthThreshold, splineOrder, intermittencyThreshold,
-                            maxSift, maxModes = Inf) {
+                            maxSift, maxModes = floor(log2(length(signal)))) {
     isPositive <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x) && x > 0
     isCount <- function(x) isPositive(x) && x >= 1 && x == floor(x)
     if (!is.numeric(signal) || !is.null(dim(signal)) || !all(is.finite(signal))) {
@@ -35,7 +37,7 @@ decomposeTVFEMD <- function(signal, bandwidthThreshold, splineOrder, intermitten
         stop("intermittencyThreshold must be a finite number greater than zero")
     }
     if (!isCount(maxSift)) stop("maxSift must be a whole number of at least one")
-    if (!(is.numeric(maxModes) && length(maxModes) == 1L && !is.na(maxModes) &&
+    if (!missing(maxModes) && !(is.numeric(maxModes) && length(maxModes) == 1L && !is.na(maxModes) &&
           maxModes >= 1 && maxModes == floor(maxModes))) {
         stop("maxModes must be a whole number of at least one or Inf")
     }
@@ -43,7 +45,7 @@ decomposeTVFEMD <- function(signal, bandwidthThreshold, splineOrder, intermitten
     Residue <- signal
     Modes <- list()
     repeat {
-        Extrema <- .findExtrema(Residue)
+        Extrema <- .findExtremaEemd(Residue)
         if (nrow(Extrema$maxima) + nrow(Extrema$minima) < 4L) {
             StopReason <- "terminalResidue"
             break

@@ -1,58 +1,21 @@
-## xemd
+# `xemd`
 
-`xemd` provides R functions for signal decomposition and mode analysis. The
-library and the `xemd` command-line interface are installed together from the
-repository root with the product installer.
+<!-- badges: start -->
+[![Downloads](https://cranlogs.r-pkg.org/badges/grand-total/xemd)](https://cran.r-project.org/package=xemd)
+[![Monthly downloads](https://cranlogs.r-pkg.org/badges/xemd)](https://cran.r-project.org/package=xemd)
+<!-- badges: end -->
 
-In empirical mode decomposition (EMD), the signal's extrema define the local
-scales used to extract components. Each extracted component is subtracted
-from the remaining signal, leaving a final residue. Hilbert analysis describes
-each component through its analytic signal: its modulus gives instantaneous
-amplitude, and the derivative of its continuous phase divided by $2\pi$ gives
-instantaneous frequency where that phase is defined and differentiable. The
-[introduction](https://kanameishi.github.io/xemd/articles/xemd.html) develops these concepts alongside an
-EMD example and a variational mode decomposition (VMD) example.
+`xemd` is an R package for decomposing signals into oscillatory modes. It computes instantaneous amplitudes and frequencies, tests modes against intrinsic mode function conditions and noise models, and reconstructs signals from selected modes.
 
-A decomposition gives a representation of the observed signal. Its modes
-do not automatically identify separate physical sources or isolate noise.
-The [methods guide](https://kanameishi.github.io/xemd/articles/methods.html) explains how the methods define
-their components; the [interpretation guide](https://kanameishi.github.io/xemd/articles/validation.html)
-distinguishes numerical convergence, reconstruction, mode diagnostics and
-evidence for retaining a component.
+[Get started](https://kanameishi.github.io/xemd/articles/xemd.html) with worked examples of empirical mode decomposition (EMD) and variational mode decomposition (VMD).
 
-## Guides
+- [Workflows](https://kanameishi.github.io/xemd/articles/index.html#workflows): [Introduction](https://kanameishi.github.io/xemd/articles/xemd.html), [Methods and controls](https://kanameishi.github.io/xemd/articles/methods.html) and [Validation and interpretation](https://kanameishi.github.io/xemd/articles/validation.html).
+- [Mathematical Basis](https://kanameishi.github.io/xemd/articles/index.html#mathematical-basis) develops the decomposition methods and the interpretation of their modes.
+- [Numerical Implementation](https://kanameishi.github.io/xemd/articles/index.html#numerical-implementation) examines the algorithms for extracting modes, estimating instantaneous attributes and checking the extracted components.
+- [Bibliography](https://kanameishi.github.io/xemd/articles/index.html#bibliography): [References](https://kanameishi.github.io/xemd/articles/references.html).
 
-| Task | Documentation |
-| --- | --- |
-| Understand modes, residues and instantaneous frequency | [Introduction](https://kanameishi.github.io/xemd/articles/xemd.html) |
-| Choose a method and understand its controls | [Methods and controls](https://kanameishi.github.io/xemd/articles/methods.html) |
-| Organize seismic records and reconstruct a selection | [Seismic records](https://kanameishi.github.io/xemd/articles/seismic.html) |
-| Interpret diagnostics, noise comparisons and selection | [Validation and interpretation](https://kanameishi.github.io/xemd/articles/validation.html) |
-| Check exact arguments, units and returned fields | [Function reference](https://kanameishi.github.io/xemd/reference/index.html) |
-| Find the published work on the methods | [Bibliography](https://kanameishi.github.io/xemd/articles/references.html) |
-
-## EMD example
-
-This signal combines sinusoidal oscillations with a trend. The sifting
-controls specify the envelope-centering test, the boundary treatment and
-the iteration limit; they are the configuration of this example.
+## Installation
 
 ```r
-library(xemd)
-
-Time <- seq(0, 9, length.out = 3000)
-Signal <- sin(pi * Time) + sin(2 * pi * Time) + sin(6 * pi * Time) +
-    0.5 * Time
-Sifting <- list(stopRule = "doubleThreshold", thresholds = c(0.05, 0.5),
-                fraction = 0.05, maxSift = 2000, boundary = "reflection",
-                maxModes = Inf)
-OUT <- decomposeEMD(Signal, sifting = Sifting)
+install.packages("xemd")
 ```
-
-`OUT$modes` contains the extracted components and `OUT$residue` contains
-what remains. Their sum reconstructs the input up to rounding. This additive
-identity does not establish whether an extracted mode recovers one of the
-original sinusoids. `OUT$converged` reports acceptance by the chosen sifting
-rule, while `OUT$stopReason` reports why extraction ended. The
-[worked introduction](https://kanameishi.github.io/xemd/articles/xemd.html#empirical-mode-decomposition)
-shows those outputs, a reconstruction check and the IMF diagnostics.

@@ -25,7 +25,7 @@ sifted component \eqn{y_1 = E_1(x)} without mask, the estimate is
 \deqn{\bar\nu = \frac{\sum_n A_1[n] \, \nu_1[n]^2}{\sum_n A_1[n] \, \nu_1[n]},}{nu = sum(A_1 nu_1^2) / sum(A_1 nu_1),}
 with the sums over the samples where \eqn{\nu_1} is defined. The result is
 the \code{frequency} of the rule \code{"pair"} of
-\code{\link{decomposeMaskedEMD}}.
+\code{\link{decomposeMEMD}}.
 }
 \value{
 A number, the mask frequency in Hz.
@@ -42,7 +42,7 @@ with CEEMDAN revision af9a0f83, copyright (c) 2020 Marcelo A. Colominas, MIT
 License; see the NOTICE file of the installed package.
 }
 \seealso{
-\code{\link{decomposeMaskedEMD}}, \code{\link{computeInstantaneousAttributes}}
+\code{\link{decomposeMEMD}}, \code{\link{computeInstantaneousAttributes}}
 }
 \examples{
 Time <- seq(0, 9, length.out = 3000)

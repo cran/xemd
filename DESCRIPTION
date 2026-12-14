@@ -1,12 +1,14 @@
 Package: xemd
 Type: Package
 Title: eXtended Empirical Mode Decomposition
-Version: 0.1.7
+Version: 0.2.0
 Authors@R: c(
     person("Alejandro Daniel", "Verri", email = "averri@fi.uba.ar",
         role = c("aut", "cre", "cph", "trl"),
         comment = c(ORCID = "0000-0002-8535-1170")),
     person("G.", "Rilling", role = "ctb", comment = "emd.m code"),
+    person("Perttu", "Luukko", role = c("ctb", "cph"), comment = "libeemd extrema detector"),
+    person("F. N.", "Fritsch", role = "ctb", comment = "SLATEC cubic spline routines"),
     person("Marcelo A.", "Colominas", role = "cph",
         comment = "CEEMDAN distribution of emd.m"),
     person("Pierre", "Masselot", role = "ctb", comment = "emdr code"),
@@ -59,14 +61,18 @@ Copyright: Authors, copyright notices and licenses of the third-party
         code adapted in xemd are listed in file inst/NOTICE.
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
-Imports: data.table, pracma, splines, stats, utils
+Imports: data.table, Matrix, Rcpp, pracma, stats, utils
+LinkingTo: Rcpp
+SystemRequirements: GNU make
+NeedsCompilation: yes
 Suggests: hht, knitr, rmarkdown
 VignetteBuilder: knitr
-NeedsCompilation: no
-Packaged: 2026-11-11 21:28:39 UTC; averrik
+Packaged: 2026-12-13 12:52:54 UTC; averrik
 Author: Alejandro Daniel Verri [aut, cre, cph, trl] (ORCID:
     <https://orcid.org/0000-0002-8535-1170>),
   G. Rilling [ctb] (emd.m code),
+  Perttu Luukko [ctb, cph] (libeemd extrema detector),
+  F. N. Fritsch [ctb] (SLATEC cubic spline routines),
   Marcelo A. Colominas [cph] (CEEMDAN distribution of emd.m),
   Pierre Masselot [ctb] (emdr code),
   Vinícius Rezende Carvalho [ctb, cph] (ewtpy code),
@@ -89,4 +95,4 @@ Author: Alejandro Daniel Verri [aut, cre, cph, trl] (ORCID:
   Donghoh Kim [ctb] (SynchWave code)
 Maintainer: Alejandro Daniel Verri <averri@fi.uba.ar>
 Repository: CRAN
-Date/Publication: 2026-11-12 15:30:02 UTC
+Date/Publication: 2026-12-14 08:30:07 UTC

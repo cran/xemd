@@ -27,17 +27,19 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-# Components of EWT on the record (ewt.sst.model.es.qmd:103-115): each column
-# of coefficients is filtered by the dual filter H_j / S, S = sum_i H_i^2, as
-# the inverse iewt1d of pyewt does, and .restoreObserved inverts the DFT and
-# keeps the record. With the real bank, column j is IDFT(X H_j^2 / S), which
-# is eq-ewt-componente where S = 1, and the columns add up to the record. A
-# frequency where every filter vanishes leaves the dual bank undefined.
-.synthesizeBands <- function(coefficients, filters, observed) {
-    Power <- rowSums(filters^2)
+# Components of EWT on the record (ewt.sst.model.es.qmd:103-115) from the DFT
+# X of the mirror extension. The analysis coefficients W_j = IDFT(conj(H_j) X)
+# of eq-ewt-analisis (:97-101), filtered by the dual filter H_j / S,
+# S = sum_i H_i^2, as the inverse iewt1d of pyewt does, have the DFT
+# X H_j^2 / S because the bank is real; .restoreObserved inverts it and keeps
+# the record, one inverse transform per band. This is eq-ewt-componente where
+# S = 1, and the columns add up to the record. A frequency where every filter
+# vanishes leaves the dual bank undefined.
+.synthesizeBands <- function(spectrum, filters, observed) {
+    AUX <- filters^2
+    Power <- rowSums(AUX)
     if (any(Power == 0)) {
         stop("the filter bank leaves frequencies uncovered: its dual is undefined")
     }
-    .restoreObserved(spectrum = stats::mvfft(coefficients) * filters / Power,
-                     observed = observed)
+    .restoreObserved(spectrum = AUX * spectrum / Power, observed = observed)
 }

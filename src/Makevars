@@ -1,0 +1,26 @@
+PKG_CPPFLAGS = -Isuperlu -DUSE_VENDOR_BLAS
+PKG_CFLAGS = $(C_VISIBILITY)
+PKG_CXXFLAGS = $(CXX_VISIBILITY)
+PKG_LIBS = $(LAPACK_LIBS) $(TVF_BLAS) $(BLAS_LIBS) $(FLIBS)
+
+# Match the BLAS used by SuperLU in the macOS reference. DGELSD comes from R LAPACK.
+ifeq ($(shell uname -s),Darwin)
+TVF_BLAS = -framework Accelerate
+endif
+
+# Keep objects in src so R CMD build can clean them after building the vignette.
+vpath %.c superlu libeemd
+vpath %.f slatec
+vpath %.f90 slatec
+OBJECTS = RcppExports.o denseSolve.o init.o normalSystem.o spline.o \
+    extremaBridge.o extrema.o splineBridge.o dchfev.o dpchdf.o dpchfe.o dpchsp.o \
+    colamd.o dcolumn_bmod.o dcolumn_dfs.o \
+    dcopy_to_ucol.o dgssv.o dgstrf.o \
+    dgstrs.o dmemory.o dpanel_bmod.o \
+    dpanel_dfs.o dpivotL.o dpruneL.o \
+    dsnode_bmod.o dsnode_dfs.o dsp_blas2.o \
+    dsp_blas3.o dutil.o get_perm_c.o \
+    heap_relax_snode.o input_error.o memory.o \
+    mmd.o relax_snode.o sp_coletree.o \
+    sp_ienv.o sp_preorder.o superlu_timer.o \
+    util.o

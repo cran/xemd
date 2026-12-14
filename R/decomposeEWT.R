@@ -5,9 +5,10 @@
 # Empirical wavelet transform (ewt.sst.model.es.qmd:7-123) of a signal sampled
 # every samplingInterval seconds into at most bandCount bands: boundaries at
 # the midpoints between the dominant maxima of its Fourier magnitude, fewer
-# bands when fewer maxima exist; the filter bank on the mirror extension; the
-# analysis coefficients and, through the dual bank, the components c_j on the
-# input grid, which add up to the signal and are not IMF. boundaries are in Hz.
+# bands when fewer maxima exist; the filter bank on the mirror extension; and,
+# through the bank and its dual, the components c_j on the input grid, which
+# add up to the signal and are not IMF. Modes run from high to low frequency,
+# while boundaries increase in Hz.
 # A detection list selects the boundary detection of the EWT code of Gilles
 # (supplement ewt): detector "locmax", "locmaxmin" or "locmaxminf", required;
 # logarithm, FALSE by default; regularization "none", "average" or "gaussian",
@@ -76,8 +77,8 @@ decomposeEWT <- function(signal, samplingInterval, bandCount, detection = NULL) 
     Transform <- .transformEWT(signal)
     Filters <- .buildFilterBank(boundaries = Boundaries,
                                 size = length(Transform$spectrum))
-    Coefficients <- .analyzeBands(spectrum = Transform$spectrum, filters = Filters)
-    list(modes = .synthesizeBands(coefficients = Coefficients, filters = Filters,
-                                  observed = Transform$observed),
+    Modes <- .synthesizeBands(spectrum = Transform$spectrum, filters = Filters,
+                              observed = Transform$observed)
+    list(modes = Modes[, rev(seq_len(ncol(Modes))), drop = FALSE],
          boundaries = Boundaries / (2 * pi * samplingInterval))
 }

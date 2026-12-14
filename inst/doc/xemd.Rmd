@@ -54,20 +54,19 @@ over several extracted components.
 `decomposeEMD()` and `decomposeVMD()` receive a finite numeric vector
 `signal`, in the units of the measured quantity. EMD operates on sample
 positions. VMD also receives `samplingInterval` in seconds and center
-frequencies in Hz. The [seismic records guide](https://kanameishi.github.io/xemd/articles/seismic.html) describes the
-long-table interface for records, quantities and components.
+frequencies in Hz.
 
-The returned list depends on the method. For the EMD and VMD examples, the
-fields have the following meanings:
+The fields in the returned list depend on the method, as the EMD and VMD
+examples illustrate.
 
-| Field | EMD | VMD |
-| --- | --- | --- |
-| `modes` | Matrix of samples by extracted modes | Matrix of samples by the prescribed modes |
-| Remainder | `residue`, left after successive extractions | `fitResidual`, the input minus the sum of the fitted modes |
-| `iterations` | Number of sifting subtractions for each mode | Number of joint sweeps, repeated for each mode |
-| `converged` | Acceptance of each mode by its sifting rule | Result of the joint stopping test, repeated for each mode |
-| `stopReason` | Reason extraction ended | Reason the joint iteration ended |
-| `centers` | Absent | Final center frequencies in Hz |
+**Field · EMD · VMD**
+
+- **`modes`** · Matrix of samples by extracted modes · Matrix of samples by the prescribed modes
+- **Remainder** · `residue`, left after successive extractions · `fitResidual`, the input minus the sum of the fitted modes
+- **`iterations`** · Number of sifting subtractions for each mode · Number of joint sweeps, repeated for each mode
+- **`converged`** · Acceptance of each mode by its sifting rule · Result of the joint stopping test, repeated for each mode
+- **`stopReason`** · Reason extraction ended · Reason the joint iteration ended
+- **`centers`** · Absent · Final center frequencies in Hz
 
 ## Empirical mode decomposition
 
@@ -111,8 +110,8 @@ sifting can alter their amplitude modulation. The example's controls are
 not a universal setting for another signal.
 
 The sum of the modes and the residue reconstructs the signal up to
-rounding. The following expression reports the largest absolute
-reconstruction difference in the units of the input signal.
+rounding. The largest absolute reconstruction difference is measured in
+the units of the input signal.
 
 ```{r reconstruction}
 max(abs(rowSums(EMD$modes) + EMD$residue - Signal))
@@ -120,6 +119,8 @@ max(abs(rowSums(EMD$modes) + EMD$residue - Signal))
 
 This difference checks the additive identity. It does not measure whether
 each extracted component matches a generating oscillation of the signal.
+
+The [function reference](https://kanameishi.github.io/xemd/reference/decomposeEMD.html#sifting-controls) defines the sifting controls of `decomposeEMD()`. [Mathematical Basis](https://kanameishi.github.io/xemd/articles/emd-model-en.html#eq-residuo-externo) gives the recurrence for the residue. [Numerical Implementation](https://kanameishi.github.io/xemd/articles/emd-rilling-implementation-en.html#reflection-of-extrema-and-selection-of-the-axis) describes the selection of reflected extrema in the Rilling code adapted for the package's envelopes.
 
 `assessIMF()` provides numerical diagnostics of the IMF conditions for each column.
 The `count` result tests whether the numbers of extrema and zero crossings
@@ -148,7 +149,7 @@ objective.
 The signal contains tones of 2, 24 and 288 Hz sampled every millisecond.
 `initialCenters` is in Hz and `alpha`, the bandwidth penalty, is in
 $\mathrm{s}^2$. The expression for `alpha` converts the value 2000 from
-the cycles-per-sample convention used by sktime and VMDecomp into the
+the cycles-per-sample convention used by `sktime` and `VMDecomp` into the
 units used by `xemd`. A positive `tau` selects the constrained problem;
 `tau = 0` selects the penalized problem with a zero multiplier.
 
@@ -167,9 +168,10 @@ VMD$stopReason
 ```
 
 `VMD$centers` contains the final center frequencies. A `stopReason` of
-`"tolerance"` means that the relative change of the mode spectra passed
-the stopping test; `"iterationLimit"` means that the last permitted sweep
-was reached. In either case the returned modes come from the last sweep.
+`"tolerance"` means that the change of the mode spectra between sweeps
+passed the stopping test; `"iterationLimit"` means that the last permitted
+sweep was reached. In either case the returned modes come from the last
+sweep.
 `VMD$fitResidual` contains the difference between the signal and their
 sum; with `tau = 0`, the formulation permits a nonzero fit residual.
 
@@ -193,8 +195,8 @@ precedes this part of Hilbert-Huang analysis.
 `computeInstantaneousAttributes()` returns matrices of amplitude, phase
 and frequency, with samples in rows and modes in columns. Amplitude has
 the units of the input modes, phase is in radians and frequency is in Hz.
-The EMD example uses a time step of 9 / 2999 seconds; the expression below
-reports the median frequency of each mode.
+The EMD example uses a time step of 9 / 2999 seconds and reports the
+median frequency of each mode.
 
 ```{r attributes}
 Attributes <- computeInstantaneousAttributes(EMD$modes,

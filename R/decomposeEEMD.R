@@ -6,9 +6,9 @@
 # realization x + w^(m), with w^(m) = amplitudeRatio * sd(x) * z^(m), z^(m)
 # the column m of the supplied unit-variance noise and sd of divisor N - 1
 # (eq-eemd-entrada, eq-eemd-amplitud-relativa), is decomposed by
-# scalar sifting (eq-eemd-realizacion), stopping before an incomplete
-# extraction and retaining its input in the residue, in the order of the
-# columns. The modes are averaged by extraction order with zero extension and
+# scalar sifting (eq-eemd-realizacion) in column order. If the envelopes
+# disappear after a subtraction, the current mode is retained as in emd.m.
+# The modes are averaged by extraction order with zero extension and
 # the divisor M for "realizations" (eq-eemd-divisores) or the divisor M_j of
 # the realizations that have the mode for "available"
 # (eq-eemd-media-disponibles); residue is the mean of the residues
@@ -31,13 +31,10 @@ decomposeEEMD <- function(signal, noise, amplitudeRatio = 0.2, divisor, sifting)
             is.character(divisor) && length(divisor) == 1L && divisor %in% c("realizations", "available"))
     signal <- as.vector(signal)
     noise <- matrix(as.double(noise), nrow = nrow(noise))
-    sifting <- .checkSifting(sifting)
-    if (sifting$stopRule == "consecutive") {
-        stop("sifting$stopRule must be SD, Snumber, doubleThreshold or fixed for scalar sifting")
-    }
+    sifting <- .checkScalarSifting(sifting)
     Perturbations <- amplitudeRatio * stats::sd(signal) * noise
     Decompositions <- lapply(seq_len(ncol(Perturbations)), function(m) {
-        .decomposeScalar(signal + Perturbations[, m], sifting = sifting, acceptIncomplete = FALSE)
+        .decomposeScalar(signal + Perturbations[, m], sifting = sifting, includeTermination = TRUE)
     })
     OUT <- .averageDecompositions(.alignRealizations(Decompositions), divisor = divisor)
     list(modes = OUT$modes, residue = OUT$residue, meanNoise = rowMeans(Perturbations),

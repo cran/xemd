@@ -33,7 +33,11 @@ the maxima of \eqn{p_d} and the mean is
 \deqn{m = \frac{1}{D} \sum_{d=1}^{D} e_d;}{m = (1/D) sum_d e_d;}
 with \code{"projection"}, the scalar upper envelope of \eqn{p_d} is
 oriented on \eqn{(\cos\varphi_d, \sin\varphi_d)}{(cos phi_d, sin phi_d)} and the sum is scaled by
-\eqn{2/D}. Each extraction subtracts the mean \code{fixedSift} times. Before
+\eqn{2/D}. With \code{"trajectory"}, the extrema of the projections are
+located with the libeemd detector and, with four or more nodes, SLATEC
+computes and evaluates the not-a-knot cubic spline, as in
+\code{\link{decomposeMVEMD}}. Each extraction subtracts the mean
+\code{fixedSift} times. Before
 extraction \eqn{k} the decomposition ends with \code{"terminalResidue"}
 when every projection of \eqn{r_{k-1}} has at most one extremum, with
 \code{"modeLimit"} when \eqn{k - 1} equals \code{sifting$maxModes}, and with
@@ -41,8 +45,7 @@ when every projection of \eqn{r_{k-1}} has at most one extremum, with
 extraction serves both channels, so they share the number of modes.
 If a direction loses its envelope before fixed sifting completes, the
 decomposition stops before adding that vector candidate and preserves
-the residue from before the attempt. A candidate that reaches the
-iteration limit of an adaptive rule is kept and flagged \code{FALSE}. Directions are not dropped from the mean.
+the residue from before the attempt. Adaptive stopping rules are rejected before extraction. Directions are not dropped from the mean.
 }
 \value{
 A list with
@@ -70,7 +73,7 @@ with CEEMDAN revision af9a0f83, copyright (c) 2020 Marcelo A. Colominas, MIT
 License; see the NOTICE file of the installed package.
 }
 \seealso{
-\code{\link{decomposeMEMD}}, \code{\link{decomposeEMD}}
+\code{\link{decomposeMVEMD}}, \code{\link{decomposeEMD}}
 }
 \examples{
 Time <- 2 * pi * (0:511) / 512

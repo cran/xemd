@@ -11,10 +11,12 @@
 # memd.model:26-36), or "projection", the envelopes of the projections
 # oriented on their directions, summed with the factor 2 / D (scheme 2,
 # :40-52). Each extraction is the fixed sifting (emd.model:220-226); the
-# trajectory envelope admits only reflection. Default: 64 directions, the
-# default of Rlibeemd bemd and of emdr memd for the same control. The
-# decomposition runs on the bare samples, so no attribute of signal reaches
-# the outputs.
+# trajectory envelope admits only reflection, locates the extrema with the
+# libeemd detector and interpolates with the SLATEC spline, as MVEMD; the
+# projection envelope keeps .findExtrema and the spline of
+# .computeProjectedMean. Default: 64 directions, the default of Rlibeemd bemd
+# and of emdr memd for the same control. The decomposition runs on the bare
+# samples, so no attribute of signal reaches the outputs.
 decomposeBEMD <- function(signal, directionCount = 64, envelope, sifting) {
     if (!(is.matrix(signal) && is.numeric(signal) && ncol(signal) == 2L && all(is.finite(signal)))) {
         stop("signal must be a numeric matrix of finite real values with two columns")
@@ -34,5 +36,6 @@ decomposeBEMD <- function(signal, directionCount = 64, envelope, sifting) {
     Angle <- 2 * pi * (seq_len(directionCount) - 1) / directionCount
     .decomposeVector(matrix(as.vector(signal), nrow = nrow(signal)),
                      directions = cbind(cos(Angle), sin(Angle)), envelope = envelope, sifting = sifting,
-                     acceptIncomplete = FALSE)
+                     acceptIncomplete = FALSE, interpolate = .interpolateSlatecSpline,
+                     findExtrema = switch(envelope, trajectory = .findExtremaEemd, projection = .findExtrema))
 }

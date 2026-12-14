@@ -1,73 +1,99 @@
 \name{decomposeMEMD}
 \alias{decomposeMEMD}
 \encoding{UTF-8}
-\title{Multivariate Empirical Mode Decomposition}
+\title{Masked Empirical Mode Decomposition}
 \description{
-Decomposes a signal of two or more channels by successive extraction of
-vector modes, with vector envelopes built at the maxima of its projections
-onto directions of the channel space.
+Decomposes a signal by successive extraction in which each mode is the
+average first mode of the residue plus sinusoidal masks of several phases,
+under one of three mask rules: the opposite sine pair of 2005, dyadic masks
+(EMD-DMS) and uniformly distributed phases (UPEMD).
 }
 \usage{
-decomposeMEMD(signal, directionCount = 64, sifting)
+decomposeMEMD(signal, samplingInterval, masking, sifting)
 }
 \arguments{
-\item{signal}{Numeric matrix of finite real values, samples by channels,
-with two or more columns, as composed by the caller and without
-standardization.}
-\item{directionCount}{Whole number \eqn{D \ge 1} of Hammersley points;
-default \code{64}, common to Rlibeemd and emdr. The projections use the
-\eqn{2D} unit vectors formed by those points and their antipodes.}
+\item{signal}{Numeric vector of finite real values without \code{dim}, in
+the units of the quantity.}
+\item{samplingInterval}{Sampling interval in seconds, a finite number
+greater than zero, without default. Mask frequencies are in Hz.}
+\item{masking}{Named list with the field \code{rule} and exactly the fields
+of that rule, without defaults:
+\describe{
+\item{\code{"pair"}}{\code{frequency}, in Hz, in
+\eqn{(0, 1/(2\Delta t)]}, for instance the value of
+\code{\link{estimateMaskFrequency}}; \code{amplitude}, greater than zero,
+in the units of the signal.}
+\item{\code{"dyadic"}}{\code{firstFrequency}, in Hz, in
+\eqn{(0, 1/(2\Delta t)]}; \code{amplitudeRatio}, the dimensionless
+\eqn{V_m > 0}. The example of the EMD-DMS article uses \eqn{V_m = 10}.}
+\item{\code{"uniformPhase"}}{\code{amplitudeRatio}, the dimensionless
+\eqn{\varepsilon_0 > 0}{epsilon_0 > 0}; \code{phaseCount}, the whole number \eqn{P \ge 2}
+of phases. The package tests use \eqn{\varepsilon_0 = 1}{epsilon_0 = 1} and
+\eqn{P = 4}.}
+}}
 \item{sifting}{Named list of sifting controls, as in
-\code{\link{decomposeEMD}}, with the rules \code{"fixed"},
-\code{"consecutive"} and \code{"doubleThreshold"} and
-\code{boundary = "reflection"} only. A missing \code{stopRule} is
-\code{"doubleThreshold"}, whose \code{thresholds}, \code{fraction} and
-\code{maxSift} take the defaults of \code{\link{decomposeEMD}}; its extra
-field \code{amplitudeRule}, \code{"globalMean"} or \code{"envelopePairs"}
-(default), selects the amplitude of the ratio. Under \code{"consecutive"},
-\code{consecutiveCount} (a count, default 2) and \code{maxSift} (default
-1000, at least \code{consecutiveCount}) apply. The default rule, the
-default amplitude and the defaults of \code{"consecutive"} are those of
-memd.m by Rehman and Mandic.}
+\code{\link{decomposeEMD}}; the rule \code{"consecutive"} is rejected.}
 }
 \details{
-The directions map \eqn{D} Hammersley points, built from the radical
-inverses in the bases of the first \eqn{C - 1} primes, to unit vectors
-\eqn{\mathbf{v}_d}{v_d} through the angles of \code{get.projections} of emdr
-1.2.3 (Pierre Masselot); their antipodes complete \eqn{2D} directions. For each
-direction, \eqn{\mathbf{e}_d}{e_d} interpolates the vector samples at the maxima
-of the projection \eqn{p_d = \mathbf{v}_d^{T} \mathbf{x}}{p_d = v_d^{T} x}, extended by
-reflection, and the sifting subtracts the mean of the \eqn{2D} envelopes,
-\deqn{\mathbf{h}_{s+1} = \mathbf{h}_s - \frac{1}{2D} \sum_{d=1}^{2D} \mathbf{e}_d[\mathbf{h}_s].}{h_{s+1} = h_s - (1/(2D)) sum_d e_d[h_s].}
-The adaptive rules act on the projections. \code{"consecutive"} accepts when
-every projection keeps \eqn{|E - Z| \le 1} in \code{consecutiveCount}
-successive states after a subtraction, the run restarting when one does
-not. \code{"doubleThreshold"} accepts a state, the signal included, whose
-projections all keep \eqn{|E - Z| \le 1} and whose ratio
-\eqn{|\mathbf{m}| / a}{|m| / a} meets the double threshold of
-\code{\link{decomposeEMD}}; \eqn{a} is the mean distance of the envelopes
-to their mean with \code{"globalMean"}, or the mean half distance between
-the envelopes of antipodal directions with \code{"envelopePairs"}. Before
-extraction \eqn{k} the decomposition ends with \code{"terminalResidue"}
-when every projection of \eqn{\mathbf{r}_{k-1}}{r_{k-1}} has at most one extremum,
-with \code{"modeLimit"} when \eqn{k - 1} equals \code{sifting$maxModes}, and
-with \code{"insufficientExtrema"} when a direction has no envelope. One
-extraction serves all the channels, so they share the number of modes.
+From \eqn{r_0 = x}, before stage \eqn{k} the decomposition ends, in this
+order, with \code{"terminalResidue"} when \eqn{r_{k-1}} has at most one
+extremum, with \code{"modeLimit"} when \eqn{k - 1} equals
+\code{sifting$maxModes} or the schedule of masks is exhausted, and with
+\code{"insufficientExtrema"} when the envelopes of \eqn{r_{k-1}} cannot be
+built. Otherwise the masks of stage \eqn{k} are
+\eqn{a_k \cos(2 \pi f_k n \Delta t + \theta_p)}{a_k cos(2 pi f_k n Delta t + theta_p)}, \eqn{n = 0, \ldots, N - 1}{n = 0, ..., N - 1},
+with the first sample as phase origin, and the mode is the average of the
+first sifted component of \eqn{r_{k-1}} plus each mask,
+\deqn{c_k = \frac{1}{P} \sum_{p=1}^{P} E_1\left(r_{k-1} + w_p\right), \qquad r_k = r_{k-1} - c_k.}{c_k = (1/P) sum_p E_1(r_{k-1} + w_p), r_k = r_{k-1} - c_k.}
+A stage is retained unless one of its phases has no first mode or loses
+its envelopes during sifting; then the decomposition stops before adding
+the stage mean or subtracting it from the residue. A phase that reaches
+the iteration limit is kept and flags the stage \code{FALSE}. The phases and divisor are unchanged.
+The rules fix the phases, frequencies and amplitudes:
+\describe{
+\item{\code{"pair"}}{Phases \eqn{-\pi/2} and \eqn{\pi/2}, so the masks
+are \eqn{\pm a \sin(2 \pi f n \Delta t)}{+- a sin(2 pi f n Delta t)} and the mode is
+\eqn{(E_1(x + w) + E_1(x - w)) / 2}. The schedule has one stage: the
+decomposition ends with \code{"modeLimit"} after one extraction unless the
+residue is terminal.}
+\item{\code{"dyadic"}}{Phases 0 and \eqn{\pi};
+\eqn{f_k = 2^{1-k} f_1}; amplitude \eqn{V_m} times the mean absolute
+value of the maxima of the residue.}
+\item{\code{"uniformPhase"}}{Phases \eqn{2 \pi p / P},
+\eqn{p = 0, \ldots, P - 1}{p = 0, ..., P - 1}; \eqn{f_k = 1 / (2^k \Delta t)}; amplitude
+\eqn{\varepsilon_0}{epsilon_0} times the standard deviation of the residue with
+divisor \eqn{N}.}
+}
+The masks are deterministic: the function draws no random numbers.
 }
 \value{
 A list with
-\item{modes}{Double array, samples by modes by channels, in the order of
-the columns of \code{signal}.}
-\item{residue}{Numeric matrix, samples by channels.}
-\item{iterations}{Integer vector, the subtractions of each mode.}
-\item{converged}{Logical vector by mode, as in \code{\link{decomposeEMD}}.}
-\item{stopReason}{\code{"terminalResidue"}, \code{"modeLimit"} or
-\code{"insufficientExtrema"}.}
+\item{modes}{Double matrix, samples by modes.}
+\item{residue}{Numeric vector, the final residue.}
+\item{iterations}{Integer vector by mode, the sum of the subtractions of
+the extractions of the stage.}
+\item{converged}{Logical vector by mode: \code{TRUE} when every extraction
+of the stage accepted; \code{NA} when all completed fixed sifting.
+Interrupted stages are reported in \code{termination}.}
+\item{stopReason}{\code{"terminalResidue"}, \code{"modeLimit"},
+\code{"insufficientExtrema"} or \code{"incompleteExtraction"}, the last
+when at least one phase fails.}
+\item{maskFrequencies}{Numeric vector, the mask frequency of each mode in
+Hz.}
+\item{termination}{Data frame with \code{mode}, the next stage index after
+the retained modes; \code{phase}, its one-based index in the phase sequence;
+\code{iterations}, subtractions of that failed phase; and \code{stopReason},
+\code{"terminalResidue"}, \code{"modeLimit"}, \code{"insufficientExtrema"}
+or \code{"iterationLimit"}. One row is returned for each phase of the interrupted stage that did not
+accept, including the phases that reached the iteration limit.
+If the decomposition stops before a stage starts, one row carries its
+\code{stopReason}, \code{phase = NA} and zero iterations.}
 }
 \references{
-Rehman, N. and Mandic, D. P. (2010). Multivariate empirical mode
-decomposition. \emph{Proceedings of the Royal Society A}, 466,
-1291--1302. \doi{10.1098/rspa.2009.0502}
+Deering, R. and Kaiser, J. F. (2005). The use of a masking signal to
+improve empirical mode decomposition. In \emph{IEEE International
+Conference on Acoustics, Speech, and Signal Processing (ICASSP)}, 4,
+485--488.
 
 The selection of the reflected extrema and the spline interpolation of the
 envelope nodes are adapted from emd.m (G. Rilling, March 2007), distributed
@@ -75,17 +101,32 @@ with CEEMDAN revision af9a0f83, copyright (c) 2020 Marcelo A. Colominas, MIT
 License; see the NOTICE file of the installed package.
 }
 \seealso{
-\code{\link{decomposeNAMEMD}}, \code{\link{decomposeBEMD}},
-\code{\link{decomposeMVMD}}, \code{\link{decomposeEMD}}
+\code{\link{estimateMaskFrequency}},
+\code{\link{decomposeIMEMD}}, \code{\link{decomposeEMD}}
 }
 \examples{
-Time <- 2 * pi * (0:255) / 256
-z <- cos(0.3 * Time) * exp(2i * Time) +
-    0.3 * abs(sin(2.3 * Time)) * exp(17i * Time)
-Signal <- cbind(Re(z), Im(z))
-OUT <- decomposeMEMD(Signal, directionCount = 64,
-                     sifting = list(stopRule = "fixed", fixedSift = 10,
-                                    boundary = "reflection", maxModes = 3))
-dim(OUT$modes)
+Time <- seq(0, 9, length.out = 3000)
+Signal <- sin(pi * Time) + sin(2 * pi * Time) + sin(6 * pi * Time) +
+    0.5 * Time
+Sifting <- list(stopRule = "doubleThreshold", thresholds = c(0.05, 0.5),
+                fraction = 0.05, maxSift = 2000, boundary = "reflection",
+                maxModes = 3)
+# Uniform phases, with one sample per second.
+OUT <- decomposeMEMD(Signal, samplingInterval = 1,
+                          masking = list(rule = "uniformPhase",
+                                         amplitudeRatio = 1, phaseCount = 4),
+                          sifting = Sifting)
+OUT$maskFrequencies
 OUT$stopReason
+
+# The pair of 2005 at the estimated mask frequency.
+Frequency <- estimateMaskFrequency(Signal, samplingInterval = 1,
+                                   sifting = Sifting)
+Pair <- decomposeMEMD(Signal, samplingInterval = 1,
+                           masking = list(rule = "pair", frequency = Frequency,
+                                          amplitude = sqrt(mean((Signal -
+                                              mean(Signal))^2))),
+                           sifting = Sifting)
+dim(Pair$modes)
+Pair$stopReason
 }
