@@ -46,6 +46,9 @@ IDs ascending; the \code{OCID} of a group ascend. The order of the rows of
 \code{TSL} does not intervene. A series needs two samples or more, a time
 cannot repeat within a series, and the metadata other than \code{by} must be
 constant within each record, \code{ID} and \code{OCID}.
+Records in a batch can contain different sets of quantities. For example,
+a record with only \code{"AT"} can accompany a record with both
+\code{"AT"} and \code{"VT"}. The result contains only observed groups.
 
 The grid of a group is uniform when \code{diff(t)} equals the mean step
 \eqn{\Delta t = (t_N - t_1)/(N - 1)} under \code{all.equal}; it is then used
@@ -97,6 +100,13 @@ their native \code{termination} data frame, with the series keys added;
 the BEMD row repeats for both channels. In these rows \code{mode} identifies
 the next attempted extraction, not a returned mode; \code{diagnostics}
 continues to describe only returned modes.}
+\item{incompleteExtraction}{For \code{\link{decomposeEMD}} and
+\code{\link{decomposeEEMD}}, one row per retained mode with
+\code{converged = FALSE} in a series or realization. The series keys
+are followed by \code{realization} for EEMD, then \code{mode},
+\code{iterations} and \code{stopReason} (\code{"insufficientExtrema"}
+or \code{"iterationLimit"}). The table is absent when there are no
+such modes.}
 \item{centers, maskFrequencies}{\code{mode}, \code{frequency} in Hz.}
 \item{boundaries}{\code{boundary}, \code{frequency} in Hz.}
 Rows follow the \code{by} columns, \code{OCID}, \code{ID}, \code{mode} or
@@ -153,5 +163,8 @@ Coupled <- decomposeTSL(Record, method = "decomposeMVMD",
                                        tau = 0.5, fixedZeroCenter = FALSE,
                                        tolerance = 1e-6, maxIterations = 98),
                         by = character())
+# Compare the shared centers with the frequencies measured per channel.
 Coupled$centers
+Measured <- measureModesTSL(Coupled)
+Measured$metrics[, c("OCID", "mode", "frequency", "bandwidth"), with = FALSE]
 }

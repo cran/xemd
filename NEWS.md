@@ -1,3 +1,34 @@
+## xemd 0.2.1
+
+- `decomposeTVFEMD()` now evaluates the local mean periodically beyond
+  the first and last knots. In 0.2.0, extrapolating the end polynomials
+  could produce two large modes of opposite sign that cancelled when
+  summed. Check earlier results for unusually large modes, especially
+  when `converged` was `FALSE`. If the stopping window has no defined
+  bandwidth, the function now returns the component with `converged = FALSE`.
+
+- With positive `tau`, `decomposeSVMD()` now uses the same center for
+  the mode update and the dual step, following the authors' `svmd.m`
+  1.1.1. This can change the modes, their centers and the residual.
+  The update for `tau = 0` is unchanged.
+
+- `decomposeVMD()` and `decomposeMVMD()` sum the numerator of the
+  spectral center in blocks to reduce rounding error.
+
+- `decomposeIF()` now reports an error when enlarging a filter whose
+  weights from the center to the right endpoint are all zero.
+  `estimateMaskFrequency()` rejects an estimate outside the frequency
+  range of the `pair` rule.
+
+- `decomposeEMD()` and `decomposeEEMD()` identify retained modes that
+  did not converge in the optional `incompleteExtraction` table. EEMD
+  also identifies the realization. `decomposeTSL()` adds the series
+  keys and accepts records with different sets of quantities in a batch.
+
+- The help for `measureModesTSL()` now explains why the centroid of
+  the returned samples can differ from the center stored during
+  extraction. The calculation is unchanged.
+
 ## xemd 0.2.0
 
 - CEEMDAN uses the supplied noise at the first stage and the common residue

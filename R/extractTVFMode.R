@@ -83,6 +83,8 @@
         Width <- .tvfStoppingBandwidth(signal = Extended, amplitude = Estimate$analyticAmplitude,
                                        bandwidth = .measureBandwidth(Estimate))
         Bandwidth <- Width[Record][Window]
+        # A window without one defined bandwidth gives the stopping rule nothing to accept.
+        if (all(is.na(Bandwidth))) return(list(mode = Mode, iterations = s, converged = FALSE))
         if (((s >= 1L || !first) &&
              isTRUE(mean(Bandwidth, na.rm = TRUE) < bandwidthThreshold * (1 + (s + 1) / 4))) ||
             sum(Bandwidth > bandwidthThreshold, na.rm = TRUE) / n < 0.2) {

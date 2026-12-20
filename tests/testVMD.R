@@ -39,13 +39,14 @@ stopifnot(identical(names(OUT), Fields), identical(dim(OUT$modes), c(500L, 3L, 3
                                 initialCenters = (0:2) / (6 * SamplingInterval), alpha = Alpha,
                                 tau = 0.5, fixedZeroCenter = FALSE, tolerance = 1e-6)))
 
-OUT <- decomposeSVMD(Signal, samplingInterval = SamplingInterval, initialCenter = 0,
-                     alpha = 10 * SamplingInterval^2 / (4 * pi^2),
-                     maxAlpha = 20000 * SamplingInterval^2 / (4 * pi^2), tau = 0, tolerance = 1e-6,
-                     maxIterations = 50, stopping = list(stopRule = "modeCount", modeCount = 3))
-stopifnot(identical(names(OUT), Fields), nrow(OUT$modes) == 500L, ncol(OUT$modes) == 3L,
-          length(OUT$centers) == 3L, length(OUT$iterations) == 3L, length(OUT$converged) == 3L,
-          OUT$stopReason %in% c("modeCount", "noisePower", "modeLimit"),
-          isClose(rowSums(OUT$modes) + OUT$fitResidual, Signal),
-          rejects(decomposeSVMD(Signal, samplingInterval = SamplingInterval, alpha = 1, maxAlpha = 2,
+for (Tau in c(0, 0.5)) {
+    OUT <- decomposeSVMD(Signal, samplingInterval = SamplingInterval, initialCenter = 0,
+                         alpha = 10 * SamplingInterval^2 / (4 * pi^2),
+                         maxAlpha = 20000 * SamplingInterval^2 / (4 * pi^2), tau = Tau, tolerance = 1e-6,
+                         maxIterations = 50, stopping = list(stopRule = "modeCount", modeCount = 3))
+    stopifnot(identical(names(OUT), Fields), identical(dim(OUT$modes), c(500L, 3L)),
+              length(OUT$centers) == 3L, length(OUT$iterations) == 3L, length(OUT$converged) == 3L,
+              OUT$stopReason == "modeCount", isClose(rowSums(OUT$modes) + OUT$fitResidual, Signal))
+}
+stopifnot(rejects(decomposeSVMD(Signal, samplingInterval = SamplingInterval, alpha = 1, maxAlpha = 2,
                                 tau = 0, tolerance = 1e-6, stopping = list(stopRule = "never"))))

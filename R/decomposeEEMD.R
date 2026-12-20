@@ -37,9 +37,16 @@ decomposeEEMD <- function(signal, noise, amplitudeRatio = 0.2, divisor, sifting)
         .decomposeScalar(signal + Perturbations[, m], sifting = sifting, includeTermination = TRUE)
     })
     OUT <- .averageDecompositions(.alignRealizations(Decompositions), divisor = divisor)
-    list(modes = OUT$modes, residue = OUT$residue, meanNoise = rowMeans(Perturbations),
-         iterations = OUT$iterations, converged = OUT$converged,
-         termination = do.call(rbind, lapply(seq_along(Decompositions), function(m) {
-             data.frame(realization = m, Decompositions[[m]]$termination)
-         })))
+    # Attach the realization index to both kinds of extraction records.
+    byRealization <- function(field) {
+        do.call(rbind, lapply(seq_along(Decompositions), function(m) {
+            AUX <- Decompositions[[m]][[field]]
+            if (!is.null(AUX)) data.frame(realization = m, AUX)
+        }))
+    }
+    Result <- list(modes = OUT$modes, residue = OUT$residue, meanNoise = rowMeans(Perturbations),
+                   iterations = OUT$iterations, converged = OUT$converged,
+                   termination = byRealization("termination"))
+    if (any(!OUT$converged, na.rm = TRUE)) Result$incompleteExtraction <- byRealization("incompleteExtraction")
+    Result
 }

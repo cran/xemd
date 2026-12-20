@@ -351,8 +351,8 @@ reconstructing their outputs.</p>
 <p>This guide follows two examples: successive extraction by EMD and
 joint fitting by variational mode decomposition (VMD). They illustrate
 different meanings of a mode, the controls used to obtain it and the
-diagnostics returned by the calculation. The <a href="https://kanameishi.github.io/xemd/articles/methods.html">methods
-guide</a> covers the other families, and <a href="https://kanameishi.github.io/xemd/articles/validation.html">validation
+diagnostics returned by the calculation. The <a href="https://kanameishi.github.io/xemd/articles/methods/">methods
+guide</a> covers the other families, and <a href="https://kanameishi.github.io/xemd/articles/validation/">validation
 and interpretation</a> explains the evidence needed to select
 components.</p>
 <div id="modes-and-intrinsic-mode-functions" class="section level2">
@@ -430,18 +430,22 @@ ends.</p>
 <span id="cb1-14"><a href="#cb1-14" tabindex="-1"></a><span class="co">#&gt;  $ iterations: int [1:3] 2 4 2</span></span>
 <span id="cb1-15"><a href="#cb1-15" tabindex="-1"></a><span class="co">#&gt;  $ converged : logi [1:3] TRUE TRUE TRUE</span></span>
 <span id="cb1-16"><a href="#cb1-16" tabindex="-1"></a><span class="co">#&gt;  $ stopReason: chr &quot;insufficientExtrema&quot;</span></span></code></pre></div>
-<p><code>EMD$converged</code> describes the individual extractions:
-<code>TRUE</code> means that the stopping rule accepted the mode;
-<code>FALSE</code> means that <code>maxSift</code> was reached or that
-the envelopes could not be built. The fixed-sifting rule, available
-through <code>decomposeEMD()</code>, instead reports <code>NA</code>
-because it performs a prescribed number of subtractions.</p>
-<p><code>EMD$stopReason</code> describes the outer extraction process.
-<code>&quot;terminalResidue&quot;</code> means that the remaining signal has at
-most one extremum; <code>&quot;modeLimit&quot;</code> means that the requested
-extraction limit was reached; <code>&quot;insufficientExtrema&quot;</code> means
-that the boundary rule could not build the next envelopes. These reasons
-are separate from the acceptance of each extracted mode.</p>
+<p>Read <code>EMD$converged</code> alongside
+<code>EMD$iterations</code>. An adaptive rule reports <code>TRUE</code>
+for an accepted mode. A mode retained after reaching
+<code>maxSift</code> before acceptance or losing its envelopes during
+sifting has <code>FALSE</code>. In that case,
+<code>EMD$incompleteExtraction</code> gives its index, subtraction count
+and reason. The field is absent when there are no such modes. Completing
+a fixed number of subtractions gives <code>NA</code>.</p>
+<p>All three modes met the double-threshold criterion after 2, 4 and 2
+sifting steps, respectively. The residue had too few extrema to build
+envelopes for another mode, so <code>EMD$stopReason</code> is
+<code>&quot;insufficientExtrema&quot;</code>. The other possible values are
+<code>&quot;terminalResidue&quot;</code> when the residue has at most one extremum
+and <code>&quot;modeLimit&quot;</code> when the number of extracted modes reaches
+the specified limit. These values explain why extraction ended.
+<code>EMD$converged</code> describes each mode separately.</p>
 <p>The controls affect the decomposition itself. Envelope construction
 near the record boundaries affects the extracted components, and
 additional sifting can alter their amplitude modulation. The example’s
@@ -454,10 +458,10 @@ the units of the input signal.</p>
 <p>This difference checks the additive identity. It does not measure
 whether each extracted component matches a generating oscillation of the
 signal.</p>
-<p>The <a href="https://kanameishi.github.io/xemd/reference/decomposeEMD.html#sifting-controls">function
+<p>The <a href="https://kanameishi.github.io/xemd/reference/decomposeEMD/#details">function
 reference</a> defines the sifting controls of
-<code>decomposeEMD()</code>. <a href="https://kanameishi.github.io/xemd/articles/emd-model-en.html#eq-residuo-externo">Mathematical
-Basis</a> gives the recurrence for the residue. <a href="https://kanameishi.github.io/xemd/articles/emd-rilling-implementation-en.html#reflection-of-extrema-and-selection-of-the-axis">Numerical
+<code>decomposeEMD()</code>. <a href="https://kanameishi.github.io/xemd/articles/emd-model/#eq-residuo-externo">Mathematical
+Basis</a> gives the recurrence for the residue. <a href="https://kanameishi.github.io/xemd/articles/emd-rilling-implementation/#reflection-of-extrema-and-selection-of-the-axis">Numerical
 Implementation</a> describes the selection of reflected extrema in the
 Rilling code adapted for the package’s envelopes.</p>
 <p><code>assessIMF()</code> provides numerical diagnostics of the IMF
@@ -479,13 +483,14 @@ extracted modes.</p>
 <div id="variational-mode-decomposition" class="section level2">
 <h2>Variational mode decomposition</h2>
 <p>VMD fits a prescribed number of modes concentrated around center
-frequencies. It updates the mode spectra, their centers and a multiplier
-together. The length of <code>initialCenters</code> sets the number of
-modes; <code>fixedZeroCenter = FALSE</code> allows every center to
-change. VMD modes are not defined by imposing the geometric IMF
-conditions of EMD. Their defining property in this formulation is the
-bandwidth objective. An IMF diagnostic can still be computed for them,
-but it tests a property additional to that objective.</p>
+frequencies. VMD updates each mode in turn, first its spectrum and then
+its center frequency if the center is free. It updates the multiplier at
+the end of the sweep. The length of <code>initialCenters</code> sets the
+number of modes; <code>fixedZeroCenter = FALSE</code> allows every
+center to change. VMD modes are not defined by imposing the geometric
+IMF conditions of EMD. Their defining property in this formulation is
+the bandwidth objective. An IMF diagnostic can still be computed for
+them, but it tests a property additional to that objective.</p>
 <p>The signal contains tones of 2, 24 and 288 Hz sampled every
 millisecond. <code>initialCenters</code> is in Hz and
 <code>alpha</code>, the bandwidth penalty, is in <span class="math inline">\(\mathrm{s}^2\)</span>. The expression for
@@ -507,30 +512,36 @@ problem with a zero multiplier.</p>
 <span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a><span class="co">#&gt; [1]   2.000006  23.999581 287.959224</span></span>
 <span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a>VMD<span class="sc">$</span>stopReason</span>
 <span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a><span class="co">#&gt; [1] &quot;tolerance&quot;</span></span></code></pre></div>
-<p><code>VMD$centers</code> contains the final center frequencies. A
-<code>stopReason</code> of <code>&quot;tolerance&quot;</code> means that the
-change of the mode spectra between sweeps passed the stopping test;
-<code>&quot;iterationLimit&quot;</code> means that the last permitted sweep was
-reached. In either case the returned modes come from the last sweep.
-<code>VMD$fitResidual</code> contains the difference between the signal
-and their sum; with <code>tau = 0</code>, the formulation permits a
-nonzero fit residual.</p>
+<p><code>VMD$centers</code> gives the center frequencies from the last
+sweep. If <code>stopReason</code> is <code>&quot;tolerance&quot;</code>, the joint
+statistic met the tolerance. Individual contributions can cancel in the
+sum of complex squares. <code>&quot;iterationLimit&quot;</code> means that the
+solver reached the last permitted sweep. In both cases VMD returns the
+modes from the last sweep. <code>VMD$fitResidual</code> is the
+difference between the input and the sum of the modes. With
+<code>tau = 0</code>, the fit residual can be nonzero.</p>
+<p>For records, <code>measureModesTSL()</code> uses the tables returned
+by <code>decomposeTSL()</code> to compute a centroid for each mode in
+each channel. This centroid can differ from the center fitted before
+trimming the reflected signal. The <code>VMD</code> list in this example
+comes from a direct call and lacks the tables that
+<code>measureModesTSL()</code> requires.</p>
 <p>The prescribed mode count and bandwidth penalty affect how
-oscillations are distributed among the modes. Passing the stopping test
-indicates small changes between iterations; it does not certify a global
-optimum or a physically unique decomposition. The returned center
-frequency summarizes a mode’s spectral concentration and is not its
-instantaneous frequency at every sample.</p>
+oscillations are distributed among the modes. Even when the solver meets
+the tolerance, the solution need not be a global optimum or a physically
+unique decomposition. The returned center frequency summarizes a mode’s
+spectral concentration and is not its instantaneous frequency at every
+sample.</p>
 </div>
 <div id="instantaneous-attributes-and-hilbert-spectrum" class="section level2">
 <h2>Instantaneous attributes and Hilbert spectrum</h2>
 <p>The Hilbert transform associates each real component with an analytic
 signal. Its magnitude gives amplitude and its angle gives phase. The
 time derivative of phase in radians, divided by <span class="math inline">\(2\pi\)</span>, gives instantaneous frequency in Hz
-when time is in seconds. Applying this operation to a sum of
-oscillations produces the phase of that sum, not the individual
-frequencies of its summands; decomposition therefore precedes this part
-of Hilbert-Huang analysis.</p>
+when time is in seconds. For a sum of oscillations, these operations
+yield the phase and instantaneous frequency of the sum. Hilbert-Huang
+analysis first separates the oscillations to estimate phase and
+frequency for each component.</p>
 <p><code>computeInstantaneousAttributes()</code> returns matrices of
 amplitude, phase and frequency, with samples in rows and modes in
 columns. Amplitude has the units of the input modes, phase is in radians
@@ -573,14 +584,14 @@ Fourier spectrum.</p>
 </div>
 <div id="further-reading" class="section level2">
 <h2>Further reading</h2>
-<p>The <a href="https://kanameishi.github.io/xemd/articles/methods.html">methods
+<p>The <a href="https://kanameishi.github.io/xemd/articles/methods/">methods
 guide</a> describes method concepts, controls and termination. The help
 pages for <code>decomposeEMD()</code>, <code>decomposeVMD()</code>,
 <code>assessIMF()</code>, <code>computeInstantaneousAttributes()</code>
 and <code>buildHilbertSpectrum()</code> specify their arguments,
 returned values and references. <code>listOperations()</code> lists the
 exported functions and their formal argument names.</p>
-<p>The <a href="https://kanameishi.github.io/xemd/articles/references.html">bibliography</a>
+<p>The <a href="https://kanameishi.github.io/xemd/articles/references/">bibliography</a>
 lists the published work on the methods.</p>
 </div>
 

@@ -8,12 +8,11 @@
 # rad/s and the sequence alphas of penalties in s^2. Each alpha continues from
 # the spectrum and center reached, with a zero multiplier, and updates the mode
 # (svmd.m:201-204) and its center (svmd.m:208) until the authors' change falls
-# to tolerance or after maxIterations updates. With tau > 0 the dual ascent is
-# eq-svmd-dual with the rest at the new center (vmd.extensiones.es.qmd:257-314),
-# not the one of svmd.m:212-216, and has no control against that code. center
-# is the one the last update started from, which svmd.m:275 stores; iterations
-# adds the updates of all the alphas; converged requires every alpha to meet
-# the change test.
+# to tolerance or after maxIterations updates. The dual ascent uses the same
+# center as the mode update (svmd.m:212-216). Algorithm 2 of the paper uses
+# the new center for the dual ascent. svmd.m:275 stores the center that the
+# last update started from. Iterations include all alphas, each of which
+# must meet the change test for the mode to converge.
 .extractVariationalMode <- function(spectrum, angularFrequency, penalty,
                                     initialCenter, alphas, tau, tolerance,
                                     maxIterations) {
@@ -34,7 +33,6 @@
             Center <- .computeCenter(power = Mod(ModeSpectrum)^2,
                                      angularFrequency = angularFrequency)
             if (tau > 0) {
-                Factor <- (Alpha * (angularFrequency - Center)^2)^2
                 Shifted <- Shifted + tau / 2 *
                     (spectrum - ModeSpectrum -
                      Factor / (1 + Factor) * (Shifted - ModeSpectrum))

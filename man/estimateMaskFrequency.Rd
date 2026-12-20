@@ -33,7 +33,10 @@ A number, the mask frequency in Hz.
 \section{Conditions}{
 A signal without a first extracted component stops with an error. When
 the weights \eqn{A_1 \nu_1} sum to zero the estimate is undefined, and the
-function stops with an error of class \code{xemdZeroEnergy}.
+function stops with an error of class \code{xemdZeroEnergy}. An estimate
+that is not finite, not positive or above
+\code{1 / (2 * samplingInterval)} also stops with an error, because the rule
+\code{"pair"} does not accept it.
 }
 \references{
 The selection of the reflected extrema and the spline interpolation of the

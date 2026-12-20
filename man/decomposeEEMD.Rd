@@ -72,6 +72,11 @@ of the interrupted attempt, zero if it did not start; and \code{stopReason},
 \code{"terminalResidue"}, \code{"modeLimit"} or
 \code{"insufficientExtrema"}. These rows describe individual decompositions,
 not the averaged mode indices.}
+\item{incompleteExtraction}{Present only when a realization retains a
+mode with \code{converged = FALSE}. Each row gives the \code{realization},
+\code{mode}, \code{iterations} and \code{stopReason} of that extraction,
+as in \code{\link{decomposeEMD}}. The count applies to that realization
+before summing the counts by mode.}
 }
 \references{
 Wu, Z. and Huang, N. E. (2009). Ensemble empirical mode decomposition: A

@@ -23,8 +23,8 @@ This guide follows two examples: successive extraction by EMD
 and joint fitting by variational mode decomposition (VMD). They illustrate
 different meanings of a mode, the controls used to obtain it and the
 diagnostics returned by the calculation. The
-[methods guide](https://kanameishi.github.io/xemd/articles/methods.html) covers the other families, and
-[validation and interpretation](https://kanameishi.github.io/xemd/articles/validation.html) explains the evidence
+[methods guide](https://kanameishi.github.io/xemd/articles/methods/) covers the other families, and
+[validation and interpretation](https://kanameishi.github.io/xemd/articles/validation/) explains the evidence
 needed to select components.
 
 ## Modes and intrinsic mode functions
@@ -91,18 +91,20 @@ EMD <- decomposeEMD(Signal, sifting = Sifting)
 str(EMD)
 ```
 
-`EMD$converged` describes the individual extractions: `TRUE` means that
-the stopping rule accepted the mode; `FALSE` means that `maxSift` was
-reached or that the envelopes could not be built. The fixed-sifting rule,
-available through `decomposeEMD()`, instead reports `NA` because it
-performs a prescribed number of subtractions.
+Read `EMD$converged` alongside `EMD$iterations`. An adaptive rule
+reports `TRUE` for an accepted mode. A mode retained after reaching
+`maxSift` before acceptance or losing its envelopes during sifting has
+`FALSE`. In that case, `EMD$incompleteExtraction` gives its index,
+subtraction count and reason. The field is absent when there are no such
+modes. Completing a fixed number of subtractions gives `NA`.
 
-`EMD$stopReason` describes the outer extraction process.
-`"terminalResidue"` means that the remaining signal has at most one
-extremum; `"modeLimit"` means that the requested extraction limit was
-reached; `"insufficientExtrema"` means that the boundary rule could not
-build the next envelopes. These reasons are separate from the acceptance
-of each extracted mode.
+All three modes met the double-threshold criterion after 2, 4 and 2 sifting
+steps, respectively. The residue had too few extrema to build envelopes for
+another mode, so `EMD$stopReason` is `"insufficientExtrema"`. The other possible
+values are `"terminalResidue"` when the residue has at most one extremum and
+`"modeLimit"` when the number of extracted modes reaches the specified limit.
+These values explain why extraction ended. `EMD$converged` describes each mode
+separately.
 
 The controls affect the decomposition itself. Envelope construction near
 the record boundaries affects the extracted components, and additional
@@ -120,7 +122,7 @@ max(abs(rowSums(EMD$modes) + EMD$residue - Signal))
 This difference checks the additive identity. It does not measure whether
 each extracted component matches a generating oscillation of the signal.
 
-The [function reference](https://kanameishi.github.io/xemd/reference/decomposeEMD.html#sifting-controls) defines the sifting controls of `decomposeEMD()`. [Mathematical Basis](https://kanameishi.github.io/xemd/articles/emd-model-en.html#eq-residuo-externo) gives the recurrence for the residue. [Numerical Implementation](https://kanameishi.github.io/xemd/articles/emd-rilling-implementation-en.html#reflection-of-extrema-and-selection-of-the-axis) describes the selection of reflected extrema in the Rilling code adapted for the package's envelopes.
+The [function reference](https://kanameishi.github.io/xemd/reference/decomposeEMD/#details) defines the sifting controls of `decomposeEMD()`. [Mathematical Basis](https://kanameishi.github.io/xemd/articles/emd-model/#eq-residuo-externo) gives the recurrence for the residue. [Numerical Implementation](https://kanameishi.github.io/xemd/articles/emd-rilling-implementation/#reflection-of-extrema-and-selection-of-the-axis) describes the selection of reflected extrema in the Rilling code adapted for the package's envelopes.
 
 `assessIMF()` provides numerical diagnostics of the IMF conditions for each column.
 The `count` result tests whether the numbers of extrema and zero crossings
@@ -137,14 +139,14 @@ assessIMF(cbind(EMD$modes, EMD$residue))
 
 ## Variational mode decomposition
 
-VMD fits a prescribed number of modes concentrated around center
-frequencies. It updates the mode spectra, their centers and a multiplier
-together. The length of `initialCenters` sets the number of modes;
-`fixedZeroCenter = FALSE` allows every center to change. VMD modes are not
-defined by imposing the geometric IMF conditions of EMD. Their defining
-property in this formulation is the bandwidth objective. An IMF diagnostic
-can still be computed for them, but it tests a property additional to that
-objective.
+VMD fits a prescribed number of modes concentrated around center frequencies.
+VMD updates each mode in turn, first its spectrum and then its center frequency
+if the center is free. It updates the multiplier at the end of the sweep. The
+length of `initialCenters` sets the number of modes; `fixedZeroCenter = FALSE`
+allows every center to change. VMD modes are not defined by imposing the
+geometric IMF conditions of EMD. Their defining property in this formulation is
+the bandwidth objective. An IMF diagnostic can still be computed for them, but
+it tests a property additional to that objective.
 
 The signal contains tones of 2, 24 and 288 Hz sampled every millisecond.
 `initialCenters` is in Hz and `alpha`, the bandwidth penalty, is in
@@ -167,30 +169,33 @@ VMD$centers
 VMD$stopReason
 ```
 
-`VMD$centers` contains the final center frequencies. A `stopReason` of
-`"tolerance"` means that the change of the mode spectra between sweeps
-passed the stopping test; `"iterationLimit"` means that the last permitted
-sweep was reached. In either case the returned modes come from the last
-sweep.
-`VMD$fitResidual` contains the difference between the signal and their
-sum; with `tau = 0`, the formulation permits a nonzero fit residual.
+`VMD$centers` gives the center frequencies from the last sweep. If `stopReason`
+is `"tolerance"`, the joint statistic met the tolerance. Individual
+contributions can cancel in the sum of complex squares. `"iterationLimit"` means
+that the solver reached the last permitted sweep. In both cases VMD returns the
+modes from the last sweep. `VMD$fitResidual` is the difference between the input
+and the sum of the modes. With `tau = 0`, the fit residual can be nonzero.
 
-The prescribed mode count and bandwidth penalty affect how oscillations
-are distributed among the modes. Passing the stopping test indicates
-small changes between iterations; it does not certify a global optimum
-or a physically unique decomposition. The returned center frequency
-summarizes a mode's spectral concentration and is not its instantaneous
-frequency at every sample.
+For records, `measureModesTSL()` uses the tables returned by `decomposeTSL()` to
+compute a centroid for each mode in each channel. This centroid can differ from
+the center fitted before trimming the reflected signal. The `VMD` list in this
+example comes from a direct call and lacks the tables that `measureModesTSL()`
+requires.
+
+The prescribed mode count and bandwidth penalty affect how oscillations are
+distributed among the modes. Even when the solver meets the tolerance, the
+solution need not be a global optimum or a physically unique decomposition. The
+returned center frequency summarizes a mode's spectral concentration and is not
+its instantaneous frequency at every sample.
 
 ## Instantaneous attributes and Hilbert spectrum
 
-The Hilbert transform associates each real component with an analytic
-signal. Its magnitude gives amplitude and its angle gives phase.
-The time derivative of phase in radians, divided by $2\pi$, gives
-instantaneous frequency in Hz when time is in seconds. Applying this
-operation to a sum of oscillations produces the phase of that sum, not
-the individual frequencies of its summands; decomposition therefore
-precedes this part of Hilbert-Huang analysis.
+The Hilbert transform associates each real component with an analytic signal.
+Its magnitude gives amplitude and its angle gives phase. The time derivative of
+phase in radians, divided by $2\pi$, gives instantaneous frequency in Hz when
+time is in seconds. For a sum of oscillations, these operations yield the phase
+and instantaneous frequency of the sum. Hilbert-Huang analysis first separates
+the oscillations to estimate phase and frequency for each component.
 
 `computeInstantaneousAttributes()` returns matrices of amplitude, phase
 and frequency, with samples in rows and modes in columns. Amplitude has
@@ -240,11 +245,11 @@ instantaneous amplitude and frequency and is not a Fourier spectrum.
 
 ## Further reading
 
-The [methods guide](https://kanameishi.github.io/xemd/articles/methods.html) describes method concepts, controls and
+The [methods guide](https://kanameishi.github.io/xemd/articles/methods/) describes method concepts, controls and
 termination. The help pages for `decomposeEMD()`, `decomposeVMD()`,
 `assessIMF()`, `computeInstantaneousAttributes()` and
 `buildHilbertSpectrum()` specify their arguments, returned values and
 references. `listOperations()` lists the exported functions and their
 formal argument names.
 
-The [bibliography](https://kanameishi.github.io/xemd/articles/references.html) lists the published work on the methods.
+The [bibliography](https://kanameishi.github.io/xemd/articles/references/) lists the published work on the methods.

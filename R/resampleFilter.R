@@ -37,7 +37,8 @@
 # not renormalized, as in fifpy, so their mass may differ slightly from that
 # of the prototype. To enlarge it, the right half y[m + 1], ..., y[n] is
 # interpolated linearly at l + 1 equally spaced points, mirrored, and
-# normalized to unit absolute sum (eq-if-normalizacion, lmd.model:226-230).
+# normalized to unit absolute sum (eq-if-normalizacion, lmd.model:226-230);
+# the left half does not enter, and a right half of zeros stops with an error.
 .resampleFilter <- function(filter, halfWidth) {
     n <- length(filter)
     m <- (n - 1L) %/% 2L
@@ -54,5 +55,7 @@
     }
     Half <- stats::approx(x = 0:m, y = filter[(m + 1L):n], xout = seq(0, m, length.out = halfWidth + 1L))$y
     Weights <- c(rev(Half[-1L]), Half)
-    Weights / sum(abs(Weights))
+    Mass <- sum(abs(Weights))
+    if (Mass == 0) stop("filter cannot be enlarged: its weights from the center to the last one are all zero")
+    Weights / Mass
 }

@@ -110,11 +110,20 @@ A list with
 \code{signal} when no mode is extracted.}
 \item{iterations}{Integer vector with the number of subtractions of each
 mode.}
-\item{converged}{Logical vector by mode: \code{TRUE} when the stopping rule
-accepted the mode, \code{FALSE} when \code{maxSift} was reached or the
-envelopes could not be built, \code{NA} under \code{"fixed"}.}
+\item{converged}{Logical vector by mode. An accepted adaptive extraction
+returns \code{TRUE}. Completing the prescribed number of subtractions
+under \code{"fixed"} returns \code{NA}. A mode retained because the
+envelopes were lost before acceptance or completion, or because the
+adaptive rule reached \code{maxSift} before acceptance, has \code{FALSE}.}
 \item{stopReason}{\code{"terminalResidue"}, \code{"modeLimit"} or
 \code{"insufficientExtrema"}.}
+\item{incompleteExtraction}{Present only when a retained mode has
+\code{converged = FALSE}. Each row of this data frame gives the
+\code{mode}, \code{iterations} and \code{stopReason} of one such mode.
+\code{"insufficientExtrema"} indicates loss of the envelopes after a
+subtraction. \code{"iterationLimit"} indicates that sifting reached
+\code{maxSift} before acceptance. The top-level \code{stopReason}
+describes the end of the decomposition.}
 }
 \references{
 Huang, N. E., Shen, Z., Long, S. R., Wu, M. C., Shih, H. H., Zheng, Q.,
@@ -132,8 +141,8 @@ License; see the NOTICE file of the installed package.
 \code{\link{assessIMF}}, \code{\link{decomposeEEMD}},
 \code{\link{decomposeTSL}}.
 
-\href{https://kanameishi.github.io/xemd/articles/xemd.html#empirical-mode-decomposition}{Empirical mode decomposition} and the
-\href{https://kanameishi.github.io/xemd/books/mathematics-en/_book/emd.model.en.html#eq-residuo-externo}{recurrence for the residue}.
+\href{https://kanameishi.github.io/xemd/articles/xemd/#empirical-mode-decomposition}{Empirical mode decomposition} and the
+\href{https://kanameishi.github.io/xemd/articles/emd-model/#eq-residuo-externo}{recurrence for the residue}.
 }
 \examples{
 Time <- seq(0, 9, length.out = 3000)
@@ -145,6 +154,8 @@ Sifting <- list(stopRule = "doubleThreshold", thresholds = c(0.05, 0.5),
 OUT <- decomposeEMD(Signal, sifting = Sifting)
 dim(OUT$modes)
 OUT$iterations
+OUT$converged
+if (!is.null(OUT$incompleteExtraction)) print(OUT$incompleteExtraction)
 OUT$stopReason
 max(abs(rowSums(OUT$modes) + OUT$residue - Signal))
 

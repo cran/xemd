@@ -50,7 +50,10 @@ the first \eqn{q} with
 (\code{converged} \code{FALSE}). Then \eqn{c_k = f^{(Q)}} and
 \eqn{r_k = r_{k-1} - c_k}. A shrinking prototype is integrated over
 rescaled bins; an enlarged one is interpolated linearly and normalized to a
-unit absolute sum. If the half width is zero and the resampled filter has
+unit absolute sum. Symmetry is not checked: when the filter is enlarged, only
+its center and right half are interpolated, and the interpolated weights are
+reflected. If those weights are all zero, \code{decomposeIF()} stops with an
+error. If the half width is zero and the resampled filter has
 unit weight, a periodic extraction can leave the residue unchanged. In this
 case a finite \code{maxModes} bounds the number of extractions.
 The components are not shown to satisfy the counting conditions of intrinsic

@@ -68,7 +68,12 @@ A list with
 the columns of \code{signal}.}
 \item{residue}{Numeric matrix, samples by channels.}
 \item{iterations}{Integer vector, the subtractions of each mode.}
-\item{converged}{Logical vector by mode, as in \code{\link{decomposeEMD}}.}
+\item{converged}{Logical vector by mode. An accepted adaptive extraction
+returns \code{TRUE}. Reaching \code{maxSift} before acceptance returns
+\code{FALSE}. A completed fixed count returns \code{NA}. If a mean
+envelope becomes unavailable after a subtraction, the retained mode
+has \code{TRUE} under the paired double threshold and \code{FALSE}
+under the other rules, unless a count rule has already accepted it.}
 \item{stopReason}{\code{"terminalResidue"}, \code{"modeLimit"} or
 \code{"insufficientExtrema"}.}
 }

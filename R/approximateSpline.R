@@ -9,7 +9,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2022-  Stefano Bianchi, Alessandro Longo
 
-# Polynomial basis, branch selection and final evaluation follow pytvfemd 0.3.14.
+# Polynomial basis and branch selection follow pytvfemd 0.3.14.
 .tvfBasis <- function(signal, knots, order) {
     Pieces <- length(knots) - 1L
     Position <- seq_along(signal)
@@ -37,11 +37,18 @@
     tvfSuperLU(System)
 }
 
+# From the first to the last knot the evaluation follows pytvfemd 0.3.14.
+# Outside them the spline repeats with the period of its fit, where pytvfemd
+# extrapolates the end polynomials.
 .approximateSpline <- function(signal, knots, order) {
     Basis <- .tvfBasis(signal, knots = knots, order = order)
     Weights <- .tvfCoefficients(Basis$transposed, signal = Basis$signal, order = order)
     Polynomial <- tvfCombine(Basis$polynomials, weights = Weights)
     Position <- seq_along(signal)
+    First <- knots[1L]
+    Last <- knots[length(knots)]
+    MASK <- Position < First | Position > Last
+    Position[MASK] <- (Position[MASK] - First) %% (Last - First) + First
     Interval <- findInterval(Position, knots, all.inside = TRUE)
     as.vector(tvfHorner(Polynomial, interval = Interval, offset = Position - knots[Interval], dimension = 1L))
 }

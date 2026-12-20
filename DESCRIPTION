@@ -1,7 +1,7 @@
 Package: xemd
 Type: Package
 Title: eXtended Empirical Mode Decomposition
-Version: 0.2.0
+Version: 0.2.1
 Authors@R: c(
     person("Alejandro Daniel", "Verri", email = "averri@fi.uba.ar",
         role = c("aut", "cre", "cph", "trl"),
@@ -67,7 +67,7 @@ SystemRequirements: GNU make
 NeedsCompilation: yes
 Suggests: hht, knitr, rmarkdown
 VignetteBuilder: knitr
-Packaged: 2026-12-13 12:52:54 UTC; averrik
+Packaged: 2026-12-20 15:03:15 UTC; averrik
 Author: Alejandro Daniel Verri [aut, cre, cph, trl] (ORCID:
     <https://orcid.org/0000-0002-8535-1170>),
   G. Rilling [ctb] (emd.m code),
@@ -95,4 +95,4 @@ Author: Alejandro Daniel Verri [aut, cre, cph, trl] (ORCID:
   Donghoh Kim [ctb] (SynchWave code)
 Maintainer: Alejandro Daniel Verri <averri@fi.uba.ar>
 Repository: CRAN
-Date/Publication: 2026-12-14 08:30:07 UTC
+Date/Publication: 2026-12-20 20:10:02 UTC

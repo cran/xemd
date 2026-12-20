@@ -21,7 +21,8 @@
 # OCID and ID: signal, the decomposed series on the output grid (t, s); modes
 # (mode, t, s); residue, fitResidual and meanNoise (t, s); diagnostics (mode,
 # iterations, converged); termination (the native termination table, or
-# stopReason with innerStopReason in IMEMD); centers and maskFrequencies
+# stopReason with innerStopReason in IMEMD); incompleteExtraction (retained
+# modes with converged FALSE in EMD and EEMD); centers and maskFrequencies
 # (mode, frequency in Hz); boundaries
 # (boundary, frequency in Hz); each when the outputs of the method carry it.
 # Rows follow by, OCID, ID, mode or boundary and t, the order of the tables
@@ -89,7 +90,8 @@ decomposeTSL <- function(TSL, method, control, by) {
     AUX <- c(intersect(c("AT", "VT", "DT"), AUX), sort(setdiff(AUX, c("AT", "VT", "DT")), method = "radix"))
     set(DT, j = "ID", value = factor(DT[["ID"]], levels = AUX))
     data.table::setorderv(DT, c(by, "ID", "OCID", "t"), na.last = TRUE)
-    Groups <- lapply(split(DT, by = c(by, "ID"), sorted = FALSE), function(Group) {
+    # ID is a factor: drop the combinations of record and quantity that the batch lacks.
+    Groups <- lapply(split(DT, by = c(by, "ID"), sorted = FALSE, drop = TRUE), function(Group) {
         Label <- paste(c(by, "ID"), vapply(c(by, "ID"), function(Column) as.character(Group[[Column]][1L]), ""),
                        sep = " = ", collapse = ", ")
         Times <- split(Group[["t"]], factor(Group[["OCID"]], levels = unique(Group[["OCID"]])))
@@ -132,11 +134,12 @@ decomposeTSL <- function(TSL, method, control, by) {
                 OUT$diagnostics <- data.table(rows(K), mode = seq_len(K), iterations = AUX$iterations,
                                               converged = AUX$converged)
             }
-            if (!is.null(AUX$termination)) {
-                OUT$termination <- data.table(rows(nrow(AUX$termination)), AUX$termination)
-            } else if (!is.null(AUX$stopReason)) {
+            if (is.null(AUX$termination) && !is.null(AUX$stopReason)) {
                 OUT$termination <- data.table(rows(1L), stopReason = AUX$stopReason,
                                               innerStopReason = AUX$innerStopReason)
+            }
+            for (Field in intersect(c("termination", "incompleteExtraction"), names(AUX))) {
+                OUT[[Field]] <- data.table(rows(nrow(AUX[[Field]])), AUX[[Field]])
             }
             for (Field in intersect(c("centers", "maskFrequencies"), names(AUX))) {
                 OUT[[Field]] <- data.table(rows(length(AUX[[Field]])), mode = seq_along(AUX[[Field]]),
@@ -149,7 +152,9 @@ decomposeTSL <- function(TSL, method, control, by) {
             OUT
         })
     }), recursive = FALSE)
-    lapply(stats::setNames(nm = names(Parts[[1L]])), function(Name) {
+    # A later series can be the first to report an incomplete extraction.
+    Fields <- unique(unlist(lapply(Parts, names), use.names = FALSE))
+    lapply(stats::setNames(nm = Fields), function(Name) {
         AUX <- rbindlist(lapply(Parts, `[[`, Name))
         data.table::setorderv(AUX, intersect(c(by, "OCID", "ID", "mode", "boundary", "t"), names(AUX)),
                               na.last = TRUE)

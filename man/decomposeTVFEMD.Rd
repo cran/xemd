@@ -37,7 +37,9 @@ maxima plus minima, and with \code{"modeLimit"} when \eqn{k - 1} equals
 \deqn{h_{s+1} = h_s - m_s,}{h_{s+1} = h_s - m_s,}
 where \eqn{m_s} is the periodic least-squares B-spline approximation of
 order \eqn{n} of \eqn{h_s} on knots at the extrema of
-\eqn{\cos\varphi}{cos phi}, \eqn{\varphi}{phi} the cumulative realigned cutoff. Each
+\eqn{\cos\varphi}{cos phi}, \eqn{\varphi}{phi} the cumulative realigned cutoff.
+Outside the first and the last knot \eqn{m_s} repeats with the period of that
+fit, where pytvfemd 0.3.14 extrapolates the end polynomials. Each
 iteration extends \eqn{h_s} by symmetric reflection of
 \eqn{\mathrm{round}(N/2)}{round(N/2)} samples per side and restores the record
 afterwards. The cutoff follows from the amplitude \eqn{A} and the frequency
@@ -55,6 +57,9 @@ with \eqn{\theta > \xi} are fewer than \eqn{0.2N}. This aggregation of
 pytvfemd 0.3.14 replaces the local criterion of the monograph.
 \code{converged} is \code{FALSE} when \code{maxSift} subtractions end
 without acceptance or when the cutoff or the knots cannot be built.
+If every relative bandwidth in the stopping window is undefined, the function
+returns the current component with \code{converged = FALSE} and
+\code{iterations} equal to the number of subtractions already performed.
 Acceptance refers to the aggregated rule above; it does not establish the
 pointwise narrow-band condition. Neither that rule nor a returned component
 guarantees the two classical IMF conditions.

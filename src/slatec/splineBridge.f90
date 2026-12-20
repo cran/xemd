@@ -17,5 +17,8 @@ subroutine xermsg(library, routine, message, number, level)
   implicit none
   character(*), intent(in) :: library, routine, message
   integer, intent(in) :: number, level
-  call rexit(trim(library)//'/'//trim(routine)//': '//trim(message))
+  ! The four bundled routines pass codes -1 through -9 and levels 1 or 2.
+  integer, parameter :: zero = iachar('0')
+  call rexit(trim(library)//'/'//trim(routine)//': '//trim(message)// &
+             ' (code=-'//achar(zero - number)//', level='//achar(zero + level)//')')
 end subroutine

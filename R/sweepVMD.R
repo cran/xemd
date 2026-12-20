@@ -26,9 +26,18 @@
         # The fixed zero center is not updated (vmd.model.es.qmd:271), yet its
         # mode without energy is the same undefined case.
         Center <- .computeCenter(power = rowSums(Mod(ModeSpectrum)^2),
-                                 angularFrequency = angularFrequency)
+                                 angularFrequency = angularFrequency,
+                                 sumMoment = .sumVMDMoment)
         if (!fixedZeroCenter || k > 1L) angularCenters[k] <- Center
     }
     list(modeSpectra = modeSpectra, angularCenters = angularCenters,
          multiplier = multiplier + tau * (spectrum - Total))
+}
+
+# The numerator is a dot product in VMD.m and MVMD.m. Two reductions
+# of at most ceiling(sqrt(n)) terms limit the depth of rounded additions.
+.sumVMDMoment <- function(x) {
+    n <- length(x)
+    k <- ceiling(sqrt(n))
+    sum(colSums(matrix(c(x, numeric(k * k - n)), nrow = k)))
 }

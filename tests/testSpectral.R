@@ -53,7 +53,8 @@ OUT <- decomposeLMD(Plateau, maxIterations = 50, envelopeTolerance = 0.01,
                     changeTolerance = 0.01, maxSmoothPasses = 12)
 stopifnot(identical(OUT$modes, matrix(Plateau)), isTRUE(all.equal(OUT$residue, numeric(5L))))
 
-# The first three samples contain one isolated minimum: three LMD nodes.
+# The first three samples contain one isolated minimum: three LMD nodes,
+# so the signal itself is the only product.
 Turn <- Signal[1:3]
 OUT <- decomposeLMD(Turn, maxIterations = 50, envelopeTolerance = 0.01,
                     changeTolerance = 0.01, maxSmoothPasses = 12)
@@ -75,7 +76,10 @@ for (Boundary in c("periodic", "zero")) {
               isClose(rowSums(OUT$modes) + OUT$residue, Signal))
 }
 stopifnot(rejects(decomposeIF(Signal, filter = Filter, boundary = "mirror", tolerance = sqrt(0.001),
-                              maxIterations = 50, stretch = 1.6)))
+                              maxIterations = 50, stretch = 1.6)),
+          # A prototype without weight from its center onwards cannot be enlarged.
+          rejects(decomposeIF(rep(c(1, -1), 6), filter = c(1, 0, 0), boundary = "periodic",
+                              tolerance = sqrt(0.001), maxIterations = 2, stretch = 1.6, maxModes = 1)))
 
 # transformSST and extractSSTModes: a complex transform by frequency cell and
 # one component per ridge, with the energy of the first tone dominant.

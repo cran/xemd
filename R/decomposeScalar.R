@@ -37,6 +37,12 @@
         converged = vapply(Modes, `[[`, logical(1L), "converged"),
         stopReason = StopReason
     )
+    # A retained mode and the next, unstarted extraction have distinct causes.
+    IDX <- which(!OUT$converged)
+    if (length(IDX)) {
+        OUT$incompleteExtraction <- data.frame(mode = IDX, iterations = OUT$iterations[IDX],
+            stopReason = vapply(Modes[IDX], `[[`, character(1L), "stopReason"))
+    }
     if (includeTermination) {
         OUT$termination <- data.frame(mode = length(Modes) + 1L, iterations = 0L, stopReason = StopReason)
     }

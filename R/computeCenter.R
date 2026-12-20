@@ -8,12 +8,12 @@
 # Nyquist bins; decomposeMVMD and decomposeSVMD pass the bins from DC to the
 # last positive one.
 # A mode without energy leaves the centroid undefined (vmd.model.es.qmd:209).
-.computeCenter <- function(power, angularFrequency) {
+.computeCenter <- function(power, angularFrequency, sumMoment = sum) {
     Energy <- sum(power)
     if (Energy == 0) {
         stop(errorCondition(
             "zero spectral energy: the center frequency is undefined",
             class = c("xemdZeroEnergy", "moduleFailure")))
     }
-    sum(angularFrequency * power) / Energy
+    sumMoment(angularFrequency * power) / Energy
 }

@@ -6,10 +6,10 @@
 # decomposeTSL, for any of its methods. A mode c of a series x with N samples
 # every dt = (t_N - t_1) / (N - 1) seconds, the step of the grid of its group,
 # has: frequency, the power centroid of eq-vmd-centro on the reflection grid
-# of 2N samples of the VMD family (.transformReflection, .computeCenter), in
-# Hz, equal to the centers of VMD and SVMD but a center fixed at zero
-# (vmd.model.es.qmd:271) and to the centroid of each channel, not the common
-# center, in MVMD; bandwidth, the power deviation around it on the same grid,
+# of 2N samples, recomputed from the returned samples of each channel. The
+# decomposition centers describe the spectra used during extraction and may
+# differ from this centroid (.transformReflection, .computeCenter).
+# Both frequency and bandwidth are in Hz. The bandwidth is
 # the square root of eq-vmd-banda-espectral over the energy of the mode
 # (vmd.model.es.qmd:47-56), in Hz; energy, dt sum(c^2)
 # (eq-marco-energia-discreta), in squared units of the series times seconds;

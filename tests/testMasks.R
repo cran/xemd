@@ -14,7 +14,11 @@ Fields <- c("modes", "residue", "iterations", "converged", "stopReason")
 Frequency <- estimateMaskFrequency(Signal, samplingInterval = 1, sifting = Sifting)
 stopifnot(is.numeric(Frequency), length(Frequency) == 1L, Frequency > 0, Frequency < 0.5,
           isClose(estimateMaskFrequency(Signal, samplingInterval = 9 / 499, sifting = Sifting),
-                  Frequency * 499 / 9))
+                  Frequency * 499 / 9),
+          # An estimate outside the domain of the rule pair stops in the estimator.
+          rejects(estimateMaskFrequency(c(-1, 1, 0, 1, -1), samplingInterval = 1,
+                                        sifting = list(stopRule = "fixed", fixedSift = 1, maxModes = 1,
+                                                       boundary = "extrapolation"))))
 
 # decomposeMEMD: the uniform-phase rule and the pair rule, each with one
 # mask frequency per mode; an unknown rule is rejected.
@@ -67,3 +71,17 @@ stopifnot(identical(names(OUT), Fields), nrow(OUT$modes) == length(Signal), ncol
           isClose(rowSums(OUT$modes) + OUT$residue, Signal),
           rejects(decomposeTVFEMD(Signal, bandwidthThreshold = -0.1, splineOrder = 28,
                                   intermittencyThreshold = 0.25, maxSift = 5)))
+
+# A stopping window without one defined bandwidth returns the component unconverged.
+Wave <- cos(2 * pi * (0:31) / 4) + 0.3 * cos(2 * pi * (0:31) / 9)
+OUT <- decomposeTVFEMD(Wave, bandwidthThreshold = 0.1, splineOrder = 28,
+                       intermittencyThreshold = 0.25, maxSift = 5, maxModes = 1)
+Tiny <- decomposeTVFEMD(1e-200 * Wave, bandwidthThreshold = 0.1, splineOrder = 28,
+                        intermittencyThreshold = 0.25, maxSift = 5, maxModes = 1)
+stopifnot(identical(OUT$converged, TRUE), identical(OUT$iterations, 1L),
+          identical(Tiny$converged, FALSE), identical(Tiny$iterations, 0L),
+          identical(Tiny$modes[, 1L], 1e-200 * Wave), all(Tiny$residue == 0))
+
+# Outside its knots the spline of the local mean repeats with the period of its fit.
+Mean <- xemd:::.approximateSpline(Signal, knots = seq(101, 401, by = 50), order = 28)
+stopifnot(identical(Mean[1:100], Mean[301:400]), identical(Mean[402:500], Mean[102:200]))

@@ -10,15 +10,19 @@ isClose <- function(value, reference) {
 # phase is the one given: exact comparisons by rule, not results in double
 # precision, which compare with tolerance (all.equal).
 for (Case in Fixtures$scalar) {
-    # The unchanged EMD entry still exposes its former incomplete candidate.
+    # The cause belongs to the retained mode, independently of the outer stop.
     Legacy <- decomposeEMD(Case$signal, sifting = Case$sifting)
     stopifnot(isFALSE(Legacy$converged[1L]), isTRUE(all.equal(Legacy$modes[, 1L], Case$mode)),
+              identical(Legacy$incompleteExtraction$mode[1L], 1L),
+              identical(Legacy$incompleteExtraction$stopReason[1L], "insufficientExtrema"),
               isClose(rowSums(Legacy$modes) + Legacy$residue, Case$signal))
     # One unperturbed realization exposes the retained mode through public EEMD.
     Ensemble <- decomposeEEMD(Case$signal, noise = matrix(0, nrow = length(Case$signal), ncol = 1L),
                               divisor = "realizations", sifting = Case$sifting)
     stopifnot(ncol(Ensemble$modes) > 0L, isClose(Ensemble$modes[, 1L], Case$mode),
               isFALSE(Ensemble$converged[1L]),
+              identical(Ensemble$incompleteExtraction$realization[1L], 1L),
+              identical(Ensemble$incompleteExtraction$stopReason[1L], "insufficientExtrema"),
               Ensemble$iterations[1L] == Case$iterations,
               isClose(rowSums(Ensemble$modes) + Ensemble$residue, Case$signal))
 }
@@ -29,6 +33,7 @@ stopifnot(ncol(OUT$modes) == 0L, identical(OUT$residue, Case$signal),
 Ensemble <- decomposeEEMD(Case$signal, noise = matrix(0, nrow = length(Case$signal), ncol = 1L),
                           divisor = "realizations", sifting = Case$sifting)
 stopifnot(ncol(Ensemble$modes) == 0L, isClose(Ensemble$residue, Case$signal),
+          is.null(Ensemble$incompleteExtraction),
           Ensemble$termination$iterations == 0L, Ensemble$termination$stopReason == "insufficientExtrema")
 
 for (Case in Fixtures$masked) {
@@ -67,6 +72,19 @@ Noise <- matrix(rnorm(500 * 3), 500, 3)
 OUT <- decomposeEEMD(Signal, noise = Noise, amplitudeRatio = 0.2, divisor = "realizations", sifting = Limit)
 stopifnot(ncol(OUT$modes) >= 1L, all(OUT$converged %in% FALSE),
           all(OUT$termination$stopReason != "iterationLimit"))
+# Replay the same draws through TSL. The count for a realization precedes aggregation.
+set.seed(628)
+Record <- decomposeTSL(data.table::data.table(t = Time, s = Signal, ID = "series", OCID = "series"),
+    method = "decomposeEEMD", by = character(),
+    control = list(realizationCount = ncol(Noise), amplitudeRatio = 0.2,
+                   divisor = "realizations", sifting = Limit))
+Detail <- Record$incompleteExtraction
+stopifnot(data.table::is.data.table(Detail),
+          identical(names(Detail), c("OCID", "ID", "realization", "mode", "iterations", "stopReason")),
+          identical(Detail$realization[Detail$mode == 1L], seq_len(ncol(Noise))),
+          all(Detail$iterations == 1L), all(Detail$stopReason[Detail$mode == 1L] == "iterationLimit"),
+          identical(Record$diagnostics$iterations, OUT$iterations),
+          nrow(Record$termination) == ncol(Noise))
 OUT <- decomposeMEMD(Signal, samplingInterval = 1,
                           masking = list(rule = "uniformPhase", amplitudeRatio = 1, phaseCount = 4),
                           sifting = Limit)

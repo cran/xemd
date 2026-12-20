@@ -38,6 +38,13 @@ Grouped <- decomposeTSL(data.table::data.table(RecordID = "R1", TSL), method = "
                         control = list(sifting = list(stopRule = "doubleThreshold")), by = "RecordID")
 stopifnot(identical(names(Grouped$modes), c("RecordID", Keys, "mode", "t", "s")),
           isTRUE(all.equal(Grouped$modes$s, Decomposition$modes$s)))
+# A record may lack a quantity that another record of the batch carries.
+Partial <- decomposeTSL(data.table::rbindlist(list(data.table::data.table(RecordID = "R1", TSL),
+                                                   data.table::data.table(RecordID = "R2", TSL[TSL$ID == "AT"]))),
+                        method = "decomposeEMD", control = list(sifting = list(stopRule = "doubleThreshold")),
+                        by = "RecordID")
+stopifnot(nrow(unique(Partial$signal[, c("RecordID", Keys), with = FALSE])) == 6L,
+          identical(Partial$modes$s[Partial$modes$RecordID == "R1"], Grouped$modes$s))
 
 # Masked EMD reserves phase in TSL metadata and requires a mask suitable for all series.
 Sifting <- list(stopRule = "fixed", fixedSift = 1, maxModes = 1)

@@ -71,17 +71,24 @@ when that is below \code{maxAlpha} plus 1; the later modes carry
 The Nyquist bin of each mode takes the conjugate of the last positive bin
 and the negative bins mirror the positive ones; the modes are the real
 parts of the inverse transforms, restricted to the record. A record of odd
-length keeps its last sample, which \code{svmd.m} drops. With
-\code{tau > 0} the dual ascent of the multiplier is not the one of
-\code{svmd.m} and has not been compared with it. Extraction stops with
-\code{"modeCount"} after
+length keeps its last sample, which \code{svmd.m} drops.
+With \code{tau > 0}, the multiplier follows \code{svmd.m} 1.1.1. After
+each update of the mode and its center, the dual ascent is
+\deqn{\hat\lambda \leftarrow \hat\lambda + \tau \left(\hat x - \hat u_L - \frac{A}{1 + A} \left(\hat x - \hat u_L + \hat\lambda/2\right)\right),}{lambda <- lambda + tau (x - u_L - A / (1 + A) (x - u_L + lambda / 2)),}
+with \eqn{A} evaluated at the center where the update started.
+Algorithm 2 of the reference uses the new center for this step.
+
+Extraction stops with \code{"modeCount"} after
 \code{modeCount} modes; with \code{"noisePower"} when
 \eqn{|\sigma^2 - P_L| / \sigma^2 < \epsilon_2}, \eqn{P_L} the mean square of
 the residual on the record; or with \code{"modeLimit"} after
 \code{maxModes} modes without meeting it. With \code{maxModes = Inf} the
 extraction under \code{"noisePower"} continues until the condition holds.
-The modes keep the extraction order. Their bandwidth formulation does not
-impose the geometrical IMF conditions of EMD.
+The record interface \code{\link{decomposeTSL}} accepts only
+\code{"modeCount"} because noise power depends on the signal units.
+Reaching the requested count can leave individual modes with
+\code{converged = FALSE}. The modes keep extraction order. The bandwidth
+objective does not impose the geometrical IMF conditions of EMD.
 }
 \value{
 A list with
@@ -119,5 +126,6 @@ OUT <- decomposeSVMD(Signal, samplingInterval = SamplingInterval,
                      tau = 0, tolerance = 1e-6, maxIterations = 299,
                      stopping = list(stopRule = "modeCount", modeCount = 5))
 OUT$centers
+OUT$converged
 OUT$stopReason
 }

@@ -24,9 +24,14 @@ estimateMaskFrequency <- function(signal, samplingInterval, sifting) {
                                                  samplingInterval = samplingInterval)
     Defined <- !is.na(Attributes$frequency)
     Weight <- Attributes$amplitude[Defined] * Attributes$frequency[Defined]
-    if (sum(Weight) == 0) {
+    Total <- sum(Weight)
+    if (Total == 0) {
         stop(errorCondition("the weights of the mask frequency sum to zero, so it is undefined",
                             class = c("xemdZeroEnergy", "moduleFailure")))
     }
-    sum(Weight * Attributes$frequency[Defined]) / sum(Weight)
+    Frequency <- sum(Weight * Attributes$frequency[Defined]) / Total
+    if (!is.finite(Frequency) || Frequency <= 0 || Frequency > 1 / (2 * samplingInterval)) {
+        stop("the estimated frequency is outside the interval (0, 1 / (2 samplingInterval)] for pair masking")
+    }
+    Frequency
 }

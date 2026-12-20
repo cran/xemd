@@ -43,11 +43,15 @@ and \code{bandwidth} the power deviation around it on the same grid,
 \deqn{b = \left[\frac{\sum_j (|\omega_j|/2\pi - f)^2 P_j}{\sum_j
 P_j}\right]^{1/2},}{b = [sum_j (|omega_j| / (2 pi) - f)^2 P_j / sum_j
 P_j]^(1/2),}
-both in Hz. \code{frequency} equals the \code{centers} of
-\code{\link{decomposeVMD}} and \code{\link{decomposeSVMD}}, except a center
-fixed at zero, which is not a centroid; in \code{\link{decomposeMVMD}} it is
-the centroid of each channel, not the common center. A mode of zero energy
-determines no centroid: its \code{frequency} and \code{bandwidth} are
+both in Hz. This calculation uses the returned samples of each mode
+in each channel. The \code{centers} from \code{\link{decomposeVMD}} are
+those of the last spectral sweep, before reconstruction and trimming.
+\code{\link{decomposeSVMD}} stores the center at the start of the last
+update of each mode. These centers can differ from \code{frequency}.
+In \code{\link{decomposeMVMD}}, each mode has one shared center and
+a separate \code{frequency} for each channel. Fixing the first center at
+zero leaves the measured centroid free to vary. For a mode of zero energy,
+\code{frequency} and \code{bandwidth} are
 \code{NA}. \code{energy} is \eqn{\Delta t \sum_n c[n]^2}{dt sum_n c[n]^2},
 \code{energyFraction} is \eqn{\sum c^2 / \sum x^2}{sum(c^2) / sum(x^2)}, and
 \code{meanPeriod} is \eqn{N \Delta t}{N dt} over the number of maxima of
@@ -77,7 +81,7 @@ A named list of two \pkg{data.table} tables, each with the keys of
 \code{decomposition} followed by
 \item{metrics}{\code{mode}, \code{frequency} in Hz, \code{bandwidth} in Hz,
 \code{energy} in the squared units of the series times seconds,
-\code{energyFraction} and \code{meanPeriod} in seconds; one row per mode,
+\code{energyFraction} (dimensionless) and \code{meanPeriod} in seconds; one row per mode,
 in the order of \code{modes}.}
 \item{metricsSeries}{\code{modeCount}, \code{residueFraction} and
 \code{crossFraction}; one row per series, in the order of \code{signal}.}

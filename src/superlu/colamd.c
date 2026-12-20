@@ -890,11 +890,13 @@ PRIVATE Int clear_mark
     Colamd_Row Row []
 ) ;
 
+#if 0
 PRIVATE void print_report
 (
     char *method,
     Int stats [COLAMD_STATS]
 ) ;
+#endif
 
 /* ========================================================================== */
 /* === Debugging prototypes and definitions ================================= */
@@ -3148,6 +3150,7 @@ PRIVATE Int clear_mark	/* return the new value for tag_mark */
 /* === print_report ========================================================= */
 /* ========================================================================== */
 
+#if 0
 PRIVATE void print_report
 (
     char *method,
@@ -3282,6 +3285,7 @@ PRIVATE void print_report
 	/* v2.4: internal-error case deleted */
     }
 }
+#endif
 
 
 
